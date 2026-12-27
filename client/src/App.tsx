@@ -76,7 +76,7 @@ export function App() {
   })
 
   const toggleText = useCallback(() => setTextOpen((open) => !open), [])
-  useKeys({ view, talking: talk !== null, send, begin, end, toggleText })
+  const early = useKeys({ view, talkingPlayer: talk?.player ?? null, send, begin, end, toggleText })
 
   const startGame = async (withMic: boolean) => {
     const problem = withMic && browserSpeech ? await requestMicrophone() : null
@@ -95,6 +95,7 @@ export function App() {
       <Market
         view={view}
         talk={talk}
+        early={early}
         send={send}
         begin={begin}
         end={end}
@@ -124,23 +125,32 @@ export function App() {
 
 interface KeyActions {
   view: GameView | null
-  talking: boolean
+  talkingPlayer: PlayerId | null
   send: (message: ClientMessage) => void
   begin: (player: PlayerId) => void
-  end: () => void
+  end: (player: PlayerId) => void
   toggleText: () => void
 }
 
-function useKeys(actions: KeyActions): void {
+/** Returns the player who is holding their talk key before their turn has opened, if any. */
+function useKeys(actions: KeyActions): PlayerId | null {
   const latest = useRef(actions)
   latest.current = actions
 
+  // People press early, while the tourist is still talking. Remember it and open the mic in time.
+  const [early, setEarly] = useState<PlayerId | null>(null)
+  const { view, begin } = actions
+  const phase = view?.phase
+  const turn = view?.currentPlayer
   useEffect(() => {
-    /** The talk key being held, so releasing any other key does nothing. */
-    let held: string | null = null
+    if (phase !== 'waiting' || early === null || early !== turn) return
+    setEarly(null)
+    begin(early)
+  }, [phase, turn, early, begin])
 
+  useEffect(() => {
     const down = (event: KeyboardEvent) => {
-      const { view, talking, send, begin, toggleText } = latest.current
+      const { view, talkingPlayer, send, begin, toggleText } = latest.current
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
       if (event.target instanceof HTMLInputElement) {
         if (event.key === 'Escape') toggleText()
@@ -153,29 +163,38 @@ function useKeys(actions: KeyActions): void {
         toggleText()
         return
       }
-      if (view.phase !== 'waiting' || talking) return
+      const isOpen = view.phase === 'waiting' && talkingPlayer === null
       for (const player of PLAYERS) {
         const keys = KEYS[player]
         if (event.code === `Key${keys.talk}`) {
-          held = event.code
-          begin(player)
-        } else if (event.code === `Key${keys.chot}`) send({ type: 'chot', player })
+          if (isOpen && view.currentPlayer === player) begin(player)
+          else if (talkingPlayer !== player) setEarly(player)
+        } else if (!isOpen) continue
+        else if (event.code === `Key${keys.chot}`) send({ type: 'chot', player })
         else if (event.code === `Key${keys.cutIn}`) send({ type: 'cutIn', player })
       }
     }
     const up = (event: KeyboardEvent) => {
-      if (event.code !== held) return
-      held = null
-      latest.current.end()
+      for (const player of PLAYERS) {
+        if (event.code !== `Key${KEYS[player].talk}`) continue
+        setEarly((waiting) => (waiting === player ? null : waiting))
+        latest.current.end(player)
+      }
     }
+    // A key released in another window is never reported.
+    const blur = () => setEarly(null)
 
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
     return () => {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
     }
   }, [])
+
+  return early
 }
 
 function Title({ send, connected }: { send: (message: ClientMessage) => void; connected: boolean }) {
@@ -289,14 +308,16 @@ function Lobby(props: {
 interface MarketProps {
   view: GameView
   talk: Talk | null
+  /** Holding their talk key before their turn has opened. */
+  early: PlayerId | null
   send: (message: ClientMessage) => void
   begin: (player: PlayerId) => void
-  end: () => void
+  end: (player: PlayerId) => void
   showText: boolean
   onTextSent: () => void
 }
 
-function Market({ view, talk, send, begin, end, showText, onTextSent }: MarketProps) {
+function Market({ view, talk, early, send, begin, end, showText, onTextSent }: MarketProps) {
   const { tourist, line, currentPlayer } = view
   const stall = (player: PlayerId) => (
     <Stall player={player} view={view} talking={talk !== null} send={send} begin={begin} end={end} />
@@ -319,7 +340,7 @@ function Market({ view, talk, send, begin, end, showText, onTextSent }: MarketPr
       </section>
       {stall('B')}
       <footer>
-        <Status view={view} talk={talk} send={send} />
+        <Status view={view} talk={talk} early={early} send={send} />
         {showText && currentPlayer && (
           <TextPitch
             // A new box for each turn, so it is always empty and focused.
@@ -342,7 +363,7 @@ function Stall(props: {
   talking: boolean
   send: (message: ClientMessage) => void
   begin: (player: PlayerId) => void
-  end: () => void
+  end: (player: PlayerId) => void
 }) {
   const { player, view, talking, send, begin, end } = props
   const { interest, price, pitchesUsed, chotBlockedBy, cutInBlockedBy } = view.players[player]
@@ -374,8 +395,8 @@ function Stall(props: {
       <button
         disabled={!browserSpeech || !isTurn || (!waiting && !talking)}
         onPointerDown={() => begin(player)}
-        onPointerUp={end}
-        onPointerLeave={end}
+        onPointerUp={() => end(player)}
+        onPointerLeave={() => end(player)}
       >
         <kbd>{keys.talk}</kbd> Hold to talk
       </button>
@@ -389,7 +410,7 @@ function Stall(props: {
   )
 }
 
-function Status({ view, talk, send }: Pick<MarketProps, 'view' | 'talk' | 'send'>) {
+function Status({ view, talk, early, send }: Pick<MarketProps, 'view' | 'talk' | 'early' | 'send'>) {
   const { phase, currentPlayer, notice, lastPitch, result, tourist } = view
 
   if (talk) {
@@ -429,7 +450,14 @@ function Status({ view, talk, send }: Pick<MarketProps, 'view' | 'talk' | 'send'
           {view.pitchSeconds} seconds
         </p>
       )}
-      {(phase === 'intro' || phase === 'reply') && <p>{tourist.name} is talking. Listen!</p>}
+      {(phase === 'intro' || phase === 'reply') && (
+        <p>
+          {tourist.name} is talking.{' '}
+          {currentPlayer && early === currentPlayer
+            ? `Stall ${early}: keep holding, your microphone opens next.`
+            : 'Listen!'}
+        </p>
+      )}
       {phase === 'judging' && <p>{tourist.name} is thinking...</p>}
       {lastPitch && (
         <p className="transcript">

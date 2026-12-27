@@ -29,6 +29,11 @@ const STYLES: Record<TouristId, { voices: RegExp[]; pitch: number; rate: number 
 /** Room echo dies away before the microphone may open. */
 const SILENCE_AFTER_MS = 250
 
+// Browsers sometimes never report the start or end of a line, so check on it ourselves.
+const CHECK_MS = 250
+const MAX_START_MS = 3000
+const maxSpeakingMs = (text: string, rate: number) => 2000 + (text.split(/\s+/).length * 500) / rate
+
 const synth = window.speechSynthesis as SpeechSynthesis | undefined
 // Voices load in the background. Asking early makes them ready for the first line.
 synth?.getVoices()
@@ -59,12 +64,38 @@ export const browserVoice: TouristVoice = {
       utterance.lang = utterance.voice?.lang ?? 'en-US'
       utterance.pitch = pitch
       utterance.rate = rate
-      const mine = { utterance, done: resolve }
+      let startedAt: number | null = null
+      const askedAt = Date.now()
+      const watchdog = setInterval(() => {
+        const now = Date.now()
+        const stuck =
+          startedAt === null
+            ? now - askedAt > MAX_START_MS
+            : !synth.speaking || now - startedAt > maxSpeakingMs(text, rate)
+        if (!stuck) return
+        // Silence it first, so a late voice can never talk into the microphone.
+        synth.cancel()
+        finishSoon()
+      }, CHECK_MS)
+      const mine = {
+        utterance,
+        done: () => {
+          clearInterval(watchdog)
+          resolve()
+        },
+      }
       const finish = () => {
         if (speaking === mine) speaking = null
-        resolve()
+        mine.done()
       }
-      utterance.onend = () => setTimeout(finish, SILENCE_AFTER_MS)
+      const finishSoon = () => {
+        clearInterval(watchdog)
+        setTimeout(finish, SILENCE_AFTER_MS)
+      }
+      utterance.onstart = () => {
+        startedAt = Date.now()
+      }
+      utterance.onend = finishSoon
       utterance.onerror = finish
       speaking = mine
       synth.speak(utterance)

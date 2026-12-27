@@ -43,9 +43,10 @@ export function useTalk(
     setTalk(null)
   }, [])
 
-  const end = useCallback(async () => {
+  /** Ends this player's recording. Does nothing if someone else is talking. */
+  const end = useCallback(async (player: PlayerId) => {
     const mine = active.current
-    if (!mine?.session || mine.finishing) return
+    if (!mine?.session || mine.finishing || mine.player !== player) return
     mine.finishing = true
     clearTimeout(mine.limit)
     const heldMs = Date.now() - mine.startedAt
@@ -76,7 +77,7 @@ export function useTalk(
       active.current = mine
       setTalk({ player, text: '', finishing: false, endsAt: Date.now() + ms })
       send({ type: 'recordStart', player })
-      mine.limit = setTimeout(() => void end(), ms)
+      mine.limit = setTimeout(() => void end(player), ms)
       mine.session = browserSpeech.start({
         onTranscript: (text) => {
           if (active.current === mine) setTalk((now) => now && { ...now, text })
@@ -102,7 +103,9 @@ export function useTalk(
 
   // A key released in another window is never reported, so treat leaving as letting go.
   useEffect(() => {
-    const release = () => void end()
+    const release = () => {
+      if (active.current) void end(active.current.player)
+    }
     window.addEventListener('blur', release)
     return () => window.removeEventListener('blur', release)
   }, [end])
