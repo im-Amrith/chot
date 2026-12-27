@@ -40,6 +40,8 @@ kbd {
 .badges { position: fixed; z-index: 30; left: 1.6rem; bottom: 1.6rem; display: flex; gap: 1rem; font-size: 1.4rem; }
 .mute { position: fixed; z-index: 30; right: 1.6rem; bottom: 1.4rem; width: 5rem; padding: 0.5rem 0.7rem; border-width: 0.2rem; box-shadow: none; }
 .mute svg { display: block; width: 100%; }
+/* On the title screen the bottom corner holds the instructions. */
+:root:has(.tagline) .mute { top: 1.4rem; bottom: auto; }
 .badge { padding: 0.4rem 1.2rem; border-radius: 0.6rem; background: #fff; color: var(--ink); }
 .toast {
   position: fixed; z-index: 40; bottom: 20.5rem; left: 50%; transform: translateX(-50%) rotate(-1deg); width: max-content; max-width: 80rem;
