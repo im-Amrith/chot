@@ -22,6 +22,11 @@ const clientMessage: z.ZodType<ClientMessage> = z.discriminatedUnion('type', [
   z.object({ type: z.literal('chot'), player }),
   z.object({ type: z.literal('cutIn'), player }),
   z.object({ type: z.literal('lineDone'), lineId: z.number() }),
+  z.object({
+    type: z.literal('sayBetter'),
+    player,
+    transcript: z.string().transform((text) => text.slice(0, 500)),
+  }),
   z.object({ type: z.literal('next') }),
 ])
 

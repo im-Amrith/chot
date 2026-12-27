@@ -1,6 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ClientMessage, GameView, PlayerId } from '@chot/shared'
+import { PITCH_SECONDS } from '@chot/shared'
 import { browserSpeech, type SpeechProblem, type SpeechSession } from './speech'
+import { browserVoice } from './voice'
+
+/**
+ * What this player may use their microphone for right now: a pitch, or "Say it better" once the
+ * feedback is open.
+ */
+export function talkKind(
+  view: GameView | null,
+  reviewing: boolean,
+  player: PlayerId,
+): 'pitch' | 'sayBetter' | null {
+  if (view?.phase === 'waiting' && view.currentPlayer === player) return 'pitch'
+  if (!reviewing || view?.phase !== 'roundEnd') return null
+  const canImprove = (view.feedback?.[player].improvements.length ?? 0) > 0
+  return canImprove && view.better[player].won === null ? 'sayBetter' : null
+}
 
 /** Shorter than this with no words is an accidental tap, not a failed pitch. */
 const TAP_MS = 500
@@ -14,6 +31,7 @@ export interface Talk {
 }
 
 interface Recording {
+  kind: 'pitch' | 'sayBetter'
   player: PlayerId
   session: SpeechSession | null
   startedAt: number
@@ -23,19 +41,22 @@ interface Recording {
 
 interface Handlers {
   onTap(): void
+  /** Nothing was heard while saying a line better. It costs nothing. */
+  onSilence(): void
   onProblem(problem: SpeechProblem): void
 }
 
-/** Hold-to-talk. One recording at a time, only while the server is waiting for this player. */
+/** Hold-to-talk. One recording at a time, only when `talkKind` allows it. */
 export function useTalk(
   view: GameView | null,
+  reviewing: boolean,
   send: (message: ClientMessage) => void,
   handlers: Handlers,
 ) {
   const [talk, setTalk] = useState<Talk | null>(null)
   const active = useRef<Recording | null>(null)
-  const latest = useRef({ view, handlers })
-  latest.current = { view, handlers }
+  const latest = useRef({ view, reviewing, handlers })
+  latest.current = { view, reviewing, handlers }
 
   const clear = useCallback(() => {
     clearTimeout(active.current?.limit)
@@ -56,19 +77,24 @@ export function useTalk(
     if (active.current !== mine) return
     clear()
     if (transcript === '' && heldMs < TAP_MS) {
-      send({ type: 'recordCancel', player: mine.player })
+      if (mine.kind === 'pitch') send({ type: 'recordCancel', player })
       latest.current.handlers.onTap()
-    } else send({ type: 'pitch', player: mine.player, transcript })
+    } else if (mine.kind === 'sayBetter' && transcript === '') latest.current.handlers.onSilence()
+    else send({ type: mine.kind, player, transcript })
   }, [clear, send])
 
   const begin = useCallback(
     (player: PlayerId) => {
-      const { view } = latest.current
-      if (!browserSpeech || active.current) return
-      if (view?.phase !== 'waiting' || view.currentPlayer !== player) return
+      const { view, reviewing } = latest.current
+      if (!browserSpeech || active.current || !view) return
+      const kind = talkKind(view, reviewing, player)
+      if (!kind) return
+      // A better line may be playing. The microphone must never hear it.
+      browserVoice.cancel()
 
-      const ms = view.pitchSeconds * 1000
+      const ms = (kind === 'pitch' ? view.pitchSeconds : PITCH_SECONDS) * 1000
       const mine: Recording = {
+        kind,
         player,
         session: null,
         startedAt: Date.now(),
@@ -76,7 +102,7 @@ export function useTalk(
       }
       active.current = mine
       setTalk({ player, text: '', finishing: false, endsAt: Date.now() + ms })
-      send({ type: 'recordStart', player })
+      if (kind === 'pitch') send({ type: 'recordStart', player })
       mine.limit = setTimeout(() => void end(player), ms)
       mine.session = browserSpeech.start({
         onTranscript: (text) => {
@@ -85,7 +111,7 @@ export function useTalk(
         onProblem: (problem) => {
           if (active.current !== mine) return
           clear()
-          send({ type: 'recordCancel', player })
+          if (kind === 'pitch') send({ type: 'recordCancel', player })
           latest.current.handlers.onProblem(problem)
         },
       })
@@ -96,7 +122,9 @@ export function useTalk(
   // The game has moved on without us, for example after a lost connection.
   const phase = view?.phase
   useEffect(() => {
-    if (phase === 'waiting' || phase === 'recording') return
+    if (active.current?.kind === 'sayBetter' ? phase === 'roundEnd' : phase === 'waiting' || phase === 'recording') {
+      return
+    }
     active.current?.session?.abort()
     clear()
   }, [phase, clear])

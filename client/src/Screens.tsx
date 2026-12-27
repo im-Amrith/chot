@@ -2,6 +2,7 @@ import { useEffect, useMemo, type CSSProperties } from 'react'
 import { CHOT_MIN_INTEREST, formatMoney, vi } from '@chot/shared'
 import type { GameView, MatchMode, PlayerId, TouristId } from '@chot/shared'
 import { KEYS, PLAYERS } from './keys'
+import { Scores, quoteSize } from './Review'
 import { play } from './sfx'
 import { browserSpeech } from './speech'
 import { Awning } from './Stall'
@@ -105,7 +106,7 @@ export function Lobby(props: {
 }
 
 export function MatchEnd({ view, leave }: { view: GameView; leave: () => void }) {
-  const { winner, totals } = view
+  const { winner, totals, bonuses, feedback } = view
   useEffect(() => play(winner === 'draw' ? 'sold' : 'chot'), [winner])
   const rain = useMemo(
     () =>
@@ -117,18 +118,33 @@ export function MatchEnd({ view, leave }: { view: GameView; leave: () => void })
     [],
   )
   const nobodySold = totals.A === 0 && totals.B === 0
-  const stall = (player: PlayerId) => (
-    <div className={`podium podium-${player} ${winner === player ? 'winner' : ''}`}>
-      <Awning player={player} />
-      <div className="podium-wall">
+  const stall = (player: PlayerId) => {
+    const mine = feedback?.[player]
+    return (
+      <div className={`podium podium-${player} ${winner === player ? 'winner' : ''}`}>
+        <Awning player={player} />
         <div className="letter">{player}</div>
-        <p className="total">{formatMoney(totals[player])}</p>
-        <p>{totals[player] < 0 ? 'lost, bravely' : 'profit'}</p>
+        <div className="podium-wall">
+          <p className="total">{formatMoney(totals[player])}</p>
+          <p>
+            {totals[player] < 0 ? 'lost, bravely' : 'profit'}
+            {bonuses[player] > 0 && `, ${formatMoney(bonuses[player])} of it for saying it better`}
+          </p>
+          {mine?.best ? (
+            <div className="best">
+              <h3 lang="vi">{vi.bestLine}</h3>
+              <blockquote className={quoteSize(mine.best.text)}>{mine.best.text}</blockquote>
+            </div>
+          ) : (
+            <p className="silent">Never said a word.</p>
+          )}
+          {mine && <Scores averages={mine.averages} />}
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
   return (
-    <main className="match-end">
+    <main className={`match-end ${winner === 'draw' ? 'draw' : ''}`}>
       {winner !== 'draw' && (
         <div className="rain" aria-hidden="true">
           {rain.map((style: CSSProperties, i) => (

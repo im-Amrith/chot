@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { formatMoney } from '@chot/shared'
-import type { ClientMessage, GameView, PlayerId } from '@chot/shared'
+import type { ClientMessage, GamePhase, GameView, PlayerId } from '@chot/shared'
 import { Dock } from './Dock'
 import { MomentOverlay, useMoment } from './Moments'
 import { play } from './sfx'
@@ -19,22 +19,24 @@ interface MarketProps {
   end: (player: PlayerId) => void
   showText: boolean
   onTextSent: () => void
+  openReview: () => void
 }
 
 /** Sounds for ordinary steps. The big moments have their own. */
 function usePhaseSounds(view: GameView, talking: boolean): void {
-  const last = useRef(view.phase)
+  // Empty at first, because each round opens this screen again.
+  const last = useRef<GamePhase | null>(null)
   useEffect(() => {
     const before = last.current
     last.current = view.phase
     if (before === view.phase) return
     if (view.phase === 'intro') play('arrive')
-    if (view.phase === 'waiting' && before !== 'recording' && !talking) play('turn')
+    if (view.phase === 'waiting' && before !== null && before !== 'recording' && !talking) play('turn')
   }, [view.phase, talking])
 }
 
 export function Market(props: MarketProps) {
-  const { view, talk, early, speaking, send, begin, end, showText, onTextSent } = props
+  const { view, talk, early, speaking, send, begin, end, showText, onTextSent, openReview } = props
   const { tourist, phase } = view
   const moment = useMoment(view)
   usePhaseSounds(view, talk !== null)
@@ -86,7 +88,15 @@ export function Market(props: MarketProps) {
           <p className="profit profit-B">Profit {formatMoney(view.totals.B)}</p>
         </>
       )}
-      <Dock view={view} talk={talk} early={early} send={send} showText={showText} onTextSent={onTextSent} />
+      <Dock
+        view={view}
+        talk={talk}
+        early={early}
+        send={send}
+        showText={showText}
+        onTextSent={onTextSent}
+        openReview={openReview}
+      />
       {moment && <MomentOverlay moment={moment} />}
     </main>
   )

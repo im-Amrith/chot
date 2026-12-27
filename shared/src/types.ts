@@ -95,6 +95,10 @@ export interface MatchState {
   round: RoundState
   /** Results of finished rounds, in order. */
   results: RoundResult[]
+  /** "Say it better" money for the whole match, including the current round. */
+  bonuses: PerPlayer<number>
+  /** Who has already had this round's bonus. */
+  bonusTaken: PerPlayer<boolean>
   totals: PerPlayer<number>
   /** Null until every round is finished. */
   winner: PlayerId | 'draw' | null

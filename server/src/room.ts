@@ -4,6 +4,8 @@ import {
   PITCH_SECONDS,
   advanceMatch,
   applyPitch,
+  awardBonus,
+  buildFeedback,
   chot,
   chotBlockedBy,
   createMatch,
@@ -14,6 +16,7 @@ import {
   otherPlayer,
 } from '@chot/shared'
 import type {
+  BetterTry,
   ClientMessage,
   Emotion,
   GamePhase,
@@ -21,6 +24,8 @@ import type {
   MatchMode,
   MatchState,
   Moment,
+  PerPlayer,
+  PitchRecord,
   PlayerId,
   PlayerView,
   RoundState,
@@ -31,11 +36,17 @@ import type {
 import type { HistoryEntry, PitchContext, TouristBrain } from './brain'
 import { EMOTIONS, type Situation } from './lines'
 import { fallbackJudgement, scriptedLine } from './mockBrain'
+import { matchImprovement } from './sayAgain'
 
 type MomentDetails = Moment extends infer M ? (M extends Moment ? Omit<M, 'id'> : never) : never
 
 /** Messages about a game in progress. `create` and `join` are handled before a room exists. */
 export type RoomMessage = Exclude<ClientMessage, { type: 'create' | 'join' }>
+
+const noTries = (): PerPlayer<BetterTry> => ({
+  A: { won: null, heard: null, tries: 0 },
+  B: { won: null, heard: null, tries: 0 },
+})
 
 /** Extra time for the last words to be transcribed before a silent recording is dropped. */
 const RECORDING_GRACE_MS = 5000
@@ -54,6 +65,9 @@ export class Room {
   private line: TouristLine | null = null
   private lineCount = 0
   private history: HistoryEntry[] = []
+  /** Every pitch of the match, by round. */
+  private pitches: PitchRecord[][] = []
+  private better = noTries()
   private lastPitch: GameView['lastPitch'] = null
   private lastChange: GameView['lastChange'] = null
   private moment: Moment | null = null
@@ -120,6 +134,9 @@ export class Room {
         }
         return null
 
+      case 'sayBetter':
+        return this.sayBetter(message.player, message.transcript.trim())
+
       case 'next':
         if (this.phase !== 'roundEnd') return 'notNow'
         this.match = advanceMatch(this.match)
@@ -175,10 +192,40 @@ export class Room {
       moment: this.moment,
       notice: this.notice,
       result: round.result,
+      feedback: this.feedback(),
+      better: this.better,
       totals: match.totals,
+      bonuses: match.bonuses,
       winner: match.winner,
       ai: this.brain.isMock ? 'mock' : this.aiFailed ? 'failing' : 'live',
     }
+  }
+
+  private feedback(): GameView['feedback'] {
+    if (this.phase === 'roundEnd') {
+      const pitches = this.pitches.at(-1) ?? []
+      return { A: buildFeedback(pitches, 'A'), B: buildFeedback(pitches, 'B') }
+    }
+    if (this.phase === 'matchEnd') {
+      const pitches = this.pitches.flat()
+      return { A: buildFeedback(pitches, 'A'), B: buildFeedback(pitches, 'B') }
+    }
+    return null
+  }
+
+  private sayBetter(player: PlayerId, transcript: string): ServerError | null {
+    if (this.phase !== 'roundEnd' || this.better[player].won !== null) return 'notNow'
+    // Hearing nothing is not a try.
+    if (transcript === '') return null
+    const { improvements } = buildFeedback(this.pitches.at(-1) ?? [], player)
+    const won = matchImprovement(transcript, improvements)
+    if (won !== null) this.match = awardBonus(this.match, player)
+    this.better = {
+      ...this.better,
+      [player]: { won, heard: won === null ? transcript : null, tries: this.better[player].tries + 1 },
+    }
+    this.onChange()
+    return null
   }
 
   private get round(): RoundState {
@@ -213,6 +260,8 @@ export class Room {
 
   private startRound(): void {
     this.history = []
+    this.pitches.push([])
+    this.better = noTries()
     this.lastPitch = null
     this.lastChange = null
     this.notice = null
@@ -321,6 +370,7 @@ export class Room {
     const result = applyPitch(this.round, player, judgement, judgement.offerPrice)
     if (result.ok) {
       this.setRound(result.round)
+      this.pitches.at(-1)?.push({ player, transcript, scores: failed ? null : judgement, tip: judgement.tip })
       this.lastChange = { player, delta: result.round.players[player].interest - before }
     }
     this.say('reply', judgement.reply, judgement.emotion)

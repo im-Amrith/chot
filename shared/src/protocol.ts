@@ -1,3 +1,4 @@
+import type { Feedback } from './feedback'
 import type {
   GamePhase,
   PerPlayer,
@@ -26,6 +27,8 @@ export type ClientMessage =
   | { type: 'cutIn'; player: PlayerId }
   /** The client has finished speaking this tourist line. */
   | { type: 'lineDone'; lineId: number }
+  /** An attempt at one of the player's improved sentences, after the round. */
+  | { type: 'sayBetter'; player: PlayerId; transcript: string }
   | { type: 'next' }
 
 export type ServerError = RuleError | 'roomNotFound' | 'badMessage' | 'notNow'
@@ -58,6 +61,15 @@ export interface PlayerView {
   cutInBlockedBy: RuleError | null
 }
 
+/** A player's go at "Say it better". */
+export interface BetterTry {
+  /** Which improvement earned the bonus, or null so far. */
+  won: number | null
+  /** What we heard on the last try that was not close enough. */
+  heard: string | null
+  tries: number
+}
+
 /** Everything a client may see. Must never include the hidden budget. */
 export interface GameView {
   code: string
@@ -81,7 +93,12 @@ export interface GameView {
   moment: Moment | null
   notice: 'retry' | 'pitchLost' | null
   result: RoundResult | null
+  /** About this round at `roundEnd`, about the whole match at `matchEnd`, otherwise null. */
+  feedback: PerPlayer<Feedback> | null
+  better: PerPlayer<BetterTry>
   totals: PerPlayer<number>
+  /** The part of the money that came from "Say it better". */
+  bonuses: PerPlayer<number>
   winner: PlayerId | 'draw' | null
   /** `mock`: no API key. `failing`: the last reply was scripted because the AI did not answer. */
   ai: 'live' | 'mock' | 'failing'

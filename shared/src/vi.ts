@@ -2,6 +2,8 @@
 export const vi = {
   gameName: 'Chốt!',
   cutIn: 'Chen ngang!',
+  /** Heading for a player's best sentence of the round. */
+  bestLine: 'Câu chốt',
   conicalHat: 'nón lá',
   pho: 'phở',
   /** Shouted when Chốt! fails: "Too expensive!" and "Not yet!" */

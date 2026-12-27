@@ -8,7 +8,7 @@ const unit = (word: string) => UNITS.indexOf(word)
 const ten = (word: string) => (TENS.indexOf(word) + 2) * 10
 
 /** "twenty five" -> 25, "six fifty" -> 6.50, "seven dollars and fifty cents" -> 7.50 dollars */
-function wordsToDigits(text: string): string {
+export function wordsToDigits(text: string): string {
   return text
     .replace(new RegExp(`\\b(${tenWords})[\\s-](${unitWords})\\b`, 'g'), (_, t, u) => `${ten(t) + unit(u)}`)
     .replace(new RegExp(`\\b(${unitWords})\\s(${tenWords})\\b`, 'g'), (_, u, t) => `${unit(u)}.${ten(t)}`)

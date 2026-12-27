@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceMatch, chot, createMatch, matchTotals, matchWinner } from '../src/index'
+import { advanceMatch, awardBonus, chot, createMatch, matchTotals, matchWinner } from '../src/index'
 import { TOURISTS } from '../src/tourists'
 import type { MatchState, PlayerId, RoundResult } from '../src/index'
 
@@ -59,6 +59,20 @@ describe('match', () => {
   it('earns nothing when the tourist walks away, and can be a draw', () => {
     expect(matchTotals([{ outcome: 'walkedAway' }, sold('A', 3), sold('B', 3)])).toEqual({ A: 3, B: 3 })
     expect(matchWinner({ A: 3, B: 3 })).toBe('draw')
+  })
+
+  it('pays the bonus once per player per round, and only after the round', () => {
+    let match = createMatch(all)
+    expect(awardBonus(match, 'A')).toBe(match)
+    match = awardBonus(close(match, 'B', 5), 'A')
+    expect(awardBonus(match, 'A')).toBe(match)
+    match = advanceMatch(match)
+    expect(match.totals).toEqual({ A: 1, B: 3 })
+    match = advanceMatch(awardBonus(awardBonus(close(match, 'A', 6), 'A'), 'B'))
+    expect(match.totals).toEqual({ A: 3, B: 4 })
+    match = advanceMatch(close(match, 'A', 5))
+    expect(match).toMatchObject({ totals: { A: 4, B: 4 }, winner: 'draw' })
+    expect(awardBonus(match, 'A')).toBe(match)
   })
 
   it('needs at least one tourist', () => {

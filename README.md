@@ -6,7 +6,7 @@ Chốt! ("deal closed!" in Vietnamese slang) is a two-player voice party game fo
 
 Built for the Agora Edtech Sprint (HCM).
 
-**Status:** early development. Playable on one laptop with AI tourists, original art and sound. Play between two devices comes next.
+**Status:** early development. Playable on one laptop with AI tourists, original art and sound. After each round, players see their best line, better versions with a reason in Vietnamese, and can say one aloud for a $1 bonus. Play between two devices comes next.
 
 ## Run it
 

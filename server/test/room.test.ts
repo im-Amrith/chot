@@ -174,4 +174,71 @@ describe('Room', () => {
     })
     error.mockRestore()
   })
+
+  describe('after the round', () => {
+    const playOut = async (say: (player: 'A' | 'B', turn: number) => string) => {
+      const game = setup()
+      game.start()
+      for (let turn = 0; game.phase() === 'waiting'; ) {
+        const player = game.room.view().currentPlayer!
+        const { pitchesUsed } = game.room.view().players[player]
+        await game.pitch(say(player, turn))
+        if (game.phase() === 'reply') game.finishLine()
+        if (game.phase() !== 'waiting' || game.room.view().players[player].pitchesUsed > pitchesUsed) turn++
+      }
+      return game
+    }
+
+    it('quotes real pitches and pays $1 for saying one better', async () => {
+      const said: string[] = []
+      const { room, phase } = await playOut((player, turn) => {
+        const text = player === 'A' ? `you buy hat ${turn + 4} dollar` : `${GOOD.B} ${'really '.repeat(turn)}`.trim()
+        said.push(text)
+        return text
+      })
+      expect(phase()).toBe('roundEnd')
+      const { A, B } = room.view().feedback!
+      for (const { best, improvements } of [A, B]) {
+        expect(said).toContain(best!.text)
+        expect(improvements.length).toBeGreaterThan(0)
+        for (const improvement of improvements) expect(said).toContain(improvement.said)
+      }
+      expect(B.averages!.politeness).toBeGreaterThan(A.averages!.politeness)
+
+      const say = (transcript: string) => room.handle({ type: 'sayBetter', player: 'A', transcript })
+      say('  ')
+      expect(room.view().better.A).toEqual({ won: null, heard: null, tries: 0 })
+      say('something else entirely')
+      expect(room.view().better.A).toEqual({ won: null, heard: 'something else entirely', tries: 1 })
+      say(A.improvements[0]!.better)
+      expect(room.view().better.A).toEqual({ won: 0, heard: null, tries: 2 })
+      expect(say(A.improvements[0]!.better)).toBe('notNow')
+
+      const { result } = room.view()
+      room.handle({ type: 'next' })
+      const profit = result?.outcome === 'sold' && result.winner === 'A' ? result.profit : 0
+      expect(room.view().totals.A).toBe(profit + 1)
+      expect(room.view().bonuses).toEqual({ A: 1, B: 0 })
+      expect(said).toContain(room.view().feedback!.A.best!.text)
+      expect(say('too late')).toBe('notNow')
+    })
+
+    it('copes with a bad round', async () => {
+      const { room } = await playOut((_, turn) => `shut up and buy the ugly hat ${turn}`)
+      expect(room.view().result).toEqual({ outcome: 'walkedAway' })
+      expect(room.view().feedback!.A.best!.mood).toBe('brave')
+      expect(room.view().feedback!.A.improvements.length).toBeGreaterThan(0)
+    })
+
+    it('copes with a round where nobody says anything', async () => {
+      const { room, phase } = await playOut(() => '')
+      const nothing = { best: null, improvements: [], averages: null }
+      expect(room.view()).toMatchObject({ result: { outcome: 'walkedAway' }, feedback: { A: nothing, B: nothing } })
+      room.handle({ type: 'sayBetter', player: 'A', transcript: 'give me the dollar' })
+      expect(room.view().better.A.won).toBeNull()
+      room.handle({ type: 'next' })
+      expect(phase()).toBe('matchEnd')
+      expect(room.view()).toMatchObject({ winner: 'draw', totals: { A: 0, B: 0 } })
+    })
+  })
 })

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ClientMessage, GameView, PlayerId } from '@chot/shared'
+import { talkKind } from './useTalk'
 
 export const PLAYERS: PlayerId[] = ['A', 'B']
 export const KEYS: Record<PlayerId, { talk: string; chot: string; cutIn: string }> = {
@@ -9,6 +10,8 @@ export const KEYS: Record<PlayerId, { talk: string; chot: string; cutIn: string 
 
 interface KeyActions {
   view: GameView | null
+  /** The better lines are open, so talk keys are for saying them. */
+  reviewing: boolean
   talkingPlayer: PlayerId | null
   send: (message: ClientMessage) => void
   begin: (player: PlayerId) => void
@@ -23,18 +26,17 @@ export function useKeys(actions: KeyActions): PlayerId | null {
 
   // People press early, while the tourist is still talking. Remember it and open the mic in time.
   const [early, setEarly] = useState<PlayerId | null>(null)
-  const { view, begin } = actions
-  const phase = view?.phase
-  const turn = view?.currentPlayer
+  const { view, reviewing, talkingPlayer, begin } = actions
+  const ready = early !== null && talkingPlayer === null && talkKind(view, reviewing, early) !== null
   useEffect(() => {
-    if (phase !== 'waiting' || early === null || early !== turn) return
+    if (!ready || early === null) return
     setEarly(null)
     begin(early)
-  }, [phase, turn, early, begin])
+  }, [ready, early, begin])
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
-      const { view, talkingPlayer, send, begin, toggleText } = latest.current
+      const { view, reviewing, talkingPlayer, send, begin, toggleText } = latest.current
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
       if (event.target instanceof HTMLInputElement) {
         if (event.key === 'Escape') toggleText()
@@ -51,7 +53,7 @@ export function useKeys(actions: KeyActions): PlayerId | null {
       for (const player of PLAYERS) {
         const keys = KEYS[player]
         if (event.code === `Key${keys.talk}`) {
-          if (isOpen && view.currentPlayer === player) begin(player)
+          if (talkingPlayer === null && talkKind(view, reviewing, player)) begin(player)
           else if (talkingPlayer !== player) setEarly(player)
         } else if (!isOpen) continue
         else if (event.code === `Key${keys.chot}`) send({ type: 'chot', player })

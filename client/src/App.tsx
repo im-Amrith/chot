@@ -7,6 +7,7 @@ import { Market } from './Market'
 import { closeMicrophone } from './micLevel'
 import { Lobby, MatchEnd, Title, type Play } from './Screens'
 import { isMuted, setMuted } from './sfx'
+import { Review } from './Review'
 import { browserSpeech, requestMicrophone, type SpeechProblem } from './speech'
 import { useGame } from './useGame'
 import { useTalk } from './useTalk'
@@ -56,13 +57,19 @@ export function App() {
     setTextOpen(true)
   }, [])
 
+  /** The round whose feedback this player has opened. */
+  const [reviewed, setReviewed] = useState('')
+  const thisRound = view ? `${view.code}${view.roundNumber}` : ''
+  const reviewing = view?.phase === 'roundEnd' && reviewed === thisRound
+
   const speaking = useTouristVoice(view, send)
-  const { talk, begin, end } = useTalk(view, send, {
+  const { talk, begin, end } = useTalk(view, reviewing, send, {
+    onSilence: () => setToast("We didn't hear anything. Try again, it's free."),
     onTap: () => setToast('Hold the key down while you speak.'),
     onProblem,
   })
   const toggleText = useCallback(() => setTextOpen((open) => !open), [])
-  const early = useKeys({ view, talkingPlayer: talk?.player ?? null, send, begin, end, toggleText })
+  const early = useKeys({ view, reviewing, talkingPlayer: talk?.player ?? null, send, begin, end, toggleText })
 
   const isPlaying = view !== null && view.phase !== 'matchEnd'
   useEffect(() => {
@@ -90,7 +97,21 @@ export function App() {
   } else if (view.phase === 'lobby') {
     screen = <Lobby asking={asking} start={(withMic) => void start(withMic)} leave={leave} />
   } else if (view.phase === 'matchEnd') screen = <MatchEnd view={view} leave={leave} />
-  else {
+  else if (reviewing && view.feedback) {
+    screen = (
+      <Review
+        // Opens fresh for each round.
+        key={thisRound}
+        view={view}
+        feedback={view.feedback}
+        talk={talk}
+        send={send}
+        begin={begin}
+        end={end}
+        showText={textOnly || textOpen}
+      />
+    )
+  } else {
     screen = (
       <Market
         view={view}
@@ -102,6 +123,7 @@ export function App() {
         end={end}
         showText={(textOnly || textOpen) && view.phase === 'waiting' && !talk}
         onTextSent={() => setTextOpen(false)}
+        openReview={() => setReviewed(thisRound)}
       />
     )
   }

@@ -13,6 +13,8 @@ interface DockProps {
   send: (message: ClientMessage) => void
   showText: boolean
   onTextSent: () => void
+  /** Opens the best and better lines after the round. */
+  openReview: () => void
 }
 
 /** The big subtitles, and under them what to do next. */
@@ -45,7 +47,7 @@ export function Dock(props: DockProps) {
   )
 }
 
-function Action({ view, talk, early, send, showText, onTextSent }: DockProps) {
+function Action({ view, talk, early, send, showText, onTextSent, openReview }: DockProps) {
   const { phase, currentPlayer, notice, result, tourist } = view
 
   if (talk) {
@@ -73,8 +75,8 @@ function Action({ view, talk, early, send, showText, onTextSent }: DockProps) {
             `${tourist.name} walks away. Nobody earns anything.`
           )}
         </p>
-        <button className="big" onClick={() => send({ type: 'next' })}>
-          {view.roundNumber < view.roundCount ? 'Next tourist' : 'See the result'}
+        <button className="big" onClick={openReview}>
+          Hear the gossip
         </button>
       </>
     )
@@ -118,7 +120,7 @@ function Action({ view, talk, early, send, showText, onTextSent }: DockProps) {
 const BARS = 11
 
 /** Drawn straight to the page on every frame, without re-rendering React. */
-function MicLevel() {
+export function MicLevel() {
   const box = useRef<HTMLDivElement>(null)
   useEffect(
     () =>
@@ -142,7 +144,7 @@ function MicLevel() {
   )
 }
 
-function Countdown({ endsAt, seconds, stopped }: { endsAt: number; seconds: number; stopped: boolean }) {
+export function Countdown({ endsAt, seconds, stopped }: { endsAt: number; seconds: number; stopped: boolean }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (stopped) return
