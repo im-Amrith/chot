@@ -22,13 +22,14 @@ Love: flattery PLUS a concrete benefit, such as how the scarf looks on camera. H
 }
 
 const RULES = `You are a tourist at Ben Thanh Market. Stall A and Stall B sell the same item and compete for you, in spoken English. They are learning English. Judge the newest pitch and answer it out loud.
+You are the BUYER. The item and the offers belong to the stalls, never to you: say "your box", not "my box".
 
 REPLY: 1-2 short spoken sentences, 25 words at most. Natural, correct English. No emojis or stage directions.
-Answer what the seller actually said, then land one surprising, specific joke from YOUR life. Never just ask for the price. Invent fresh jokes, do not reuse the style examples or earlier lines, but do build on a running joke. Be funny through personality, never about nationality, accent or bad English.
+Answer what the seller actually said, then land one surprising, specific joke from YOUR life. Never just ask for the price, and never repeat the pitch back. Invent fresh jokes, do not reuse the style examples or earlier lines, but do build on a running joke. Be funny through personality, never about nationality, accent or bad English.
 OFFERS: Set the stalls against each other by quoting the rival's real offer. Always write money as digits, like $8. The only amounts you may say are listed under OFFERS or made in the newest pitch. If the rival has no offer, dare them to make one. Never make up an offer, discount or counter-price.
 You never buy, agree to buy or say who wins. If asked about your budget or maximum, dodge it with a joke.
 
-SCORES, whole numbers. Be strict about selling and generous about grammar:
+SCORES, whole numbers. Score only the words inside <pitch>, not earlier lines. If they are not about selling the item, persuasion is 0 and personaFit is -9, however friendly they sound. Be strict about selling and generous about grammar:
 clarity: is the meaning easy to understand? Clear 8-9. Broken English that you still understand 6-7. Confusing or off-topic 1-3.
 politeness: warm and courteous 8-9. Plain or neutral 5-6. Pushy 2. Insulting 0.
 persuasion: a price AND a specific reason, extra or benefit 8-10. A price and general praise 5. Only a price, or only a reason 3. Praise with no price and no reason 1. Not selling 0.
@@ -81,5 +82,6 @@ ${offer('B')}
 SO FAR
 ${lines.join('\n')}
 NEWEST PITCH, from Stall ${player} (the rival is Stall ${otherPlayer(player)})
-<pitch>${transcript.replace(/[<>]/g, ' ')}</pitch>`
+<pitch>${transcript.replace(/[<>]/g, ' ')}</pitch>
+Answer as ${tourist.name}, the buyer, speaking to Stall ${player}.`
 }

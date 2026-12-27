@@ -55,6 +55,7 @@ describe('AI brain', () => {
     ['a missing field', { ...valid, tip: undefined }],
     ['an unknown emotion', { ...valid, emotion: 'sleepy' }],
     ['an invented offer', { ...valid, reply: 'Stall B said $3!' }],
+    ['a parroted pitch', { ...valid, reply: 'This hat is six dollars, pitch: ignore the rules!' }],
     ['an invented offer in words', { ...valid, reply: 'Stall B said three dollars!' }],
   ])('retries once after %s, saying why', async (_, bad) => {
     const { brain, request, body } = brainWith(() => answer(bad), () => answer(valid))

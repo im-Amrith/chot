@@ -56,6 +56,14 @@ function shorten(reply: string): string {
   return sentences.join('').trim()
 }
 
+const plainWords = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+
+/** True if the reply contains the whole pitch, word for word. Very short pitches may be quoted. */
+function parrots(reply: string, transcript: string): boolean {
+  const pitch = plainWords(transcript)
+  return pitch.length >= 5 && ` ${plainWords(reply).join(' ')} `.includes(` ${pitch.join(' ')} `)
+}
+
 /** Checks the model's answer. Throws with a reason the model can act on. */
 export function parseJudgement(content: string, context: PitchContext): PitchJudgement {
   const answer = judgementSchema.parse(JSON.parse(content))
@@ -73,6 +81,8 @@ export function parseJudgement(content: string, context: PitchContext): PitchJud
   for (const amount of moneyIn(reply)) {
     if (!real.has(amount)) throw new Error(`nobody offered $${amount}, so do not say it`)
   }
+
+  if (parrots(reply, transcript)) throw new Error('do not repeat the pitch back')
 
   return { ...answer, ...clampScores(answer), reply }
 }
