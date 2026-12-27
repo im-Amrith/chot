@@ -42,3 +42,9 @@ export function roundMoney(value: number): number {
 export function profit(price: number, itemCost: number): number {
   return roundMoney(price - itemCost)
 }
+
+/** "$6", "$6.50" or "-$1". */
+export function formatMoney(value: number): string {
+  const amount = Math.abs(value)
+  return `${value < 0 ? '-' : ''}$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`
+}

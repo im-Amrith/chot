@@ -1,0 +1,79 @@
+import type { TouristId } from '@chot/shared'
+
+/** The tourist's voice. Swap `browserVoice` for another implementation to change the source. */
+export interface TouristVoice {
+  /** Resolves when the line has finished, failed or been cancelled. */
+  speak(text: string, touristId: TouristId): Promise<void>
+  cancel(): void
+}
+
+/** Preferred voices, best first. Edge has the "Online" ones, Chrome the "Google" ones. */
+const STYLES: Record<TouristId, { voices: RegExp[]; pitch: number; rate: number }> = {
+  backpacker: {
+    voices: [/Guy Online/, /Andrew Online/, /Google US English/, /Microsoft Mark/, /Alex/],
+    pitch: 1,
+    rate: 1.1,
+  },
+  grandpa: {
+    voices: [/Ryan Online/, /Thomas Online/, /Google UK English Male/, /Microsoft (?:David|George)/, /Daniel/],
+    pitch: 0.75,
+    rate: 0.88,
+  },
+  influencer: {
+    voices: [/Aria Online/, /Jenny Online/, /Google UK English Female/, /Microsoft Zira/, /Samantha/],
+    pitch: 1.35,
+    rate: 1.15,
+  },
+}
+
+/** Room echo dies away before the microphone may open. */
+const SILENCE_AFTER_MS = 250
+
+const synth = window.speechSynthesis as SpeechSynthesis | undefined
+// Voices load in the background. Asking early makes them ready for the first line.
+synth?.getVoices()
+
+function pickVoice(touristId: TouristId): SpeechSynthesisVoice | null {
+  const english = synth?.getVoices().filter((voice) => voice.lang.startsWith('en')) ?? []
+  for (const pattern of STYLES[touristId].voices) {
+    const voice = english.find((v) => pattern.test(v.name))
+    if (voice) return voice
+  }
+  return english[0] ?? null
+}
+
+/** English voices cannot read this one, so spell it the way it sounds. */
+const forEnglishVoice = (text: string) => text.replace(/phở/gi, 'fuh')
+
+// Kept here because Chrome can drop a line's events if nothing holds on to it.
+let speaking: { utterance: SpeechSynthesisUtterance; done: () => void } | null = null
+
+export const browserVoice: TouristVoice = {
+  speak(text, touristId) {
+    browserVoice.cancel()
+    if (!synth) return Promise.resolve()
+    return new Promise((resolve) => {
+      const utterance = new SpeechSynthesisUtterance(forEnglishVoice(text))
+      const { pitch, rate } = STYLES[touristId]
+      utterance.voice = pickVoice(touristId)
+      utterance.lang = utterance.voice?.lang ?? 'en-US'
+      utterance.pitch = pitch
+      utterance.rate = rate
+      const mine = { utterance, done: resolve }
+      const finish = () => {
+        if (speaking === mine) speaking = null
+        resolve()
+      }
+      utterance.onend = () => setTimeout(finish, SILENCE_AFTER_MS)
+      utterance.onerror = finish
+      speaking = mine
+      synth.speak(utterance)
+    })
+  },
+
+  cancel() {
+    if (synth?.speaking || synth?.pending) synth.cancel()
+    speaking?.done()
+    speaking = null
+  },
+}

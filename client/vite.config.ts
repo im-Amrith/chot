@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       strictPort: true,
-      proxy: { '/api': target },
+      proxy: { '/api': target, '/ws': { target, ws: true } },
     },
   }
 })

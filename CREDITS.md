@@ -14,6 +14,8 @@ Every third-party library, API, asset and AI tool used in Chốt!
 |---|---|---|
 | React, React DOM | MIT | User interface |
 | Express | MIT | Web server |
+| ws | MIT | WebSocket server |
+| zod | MIT | Checking messages from clients |
 | Vite, @vitejs/plugin-react | MIT | Client dev server, client and server builds |
 | TypeScript | Apache-2.0 | Type checking |
 | Vitest | MIT | Tests |
@@ -23,8 +25,11 @@ Every third-party library, API, asset and AI tool used in Chốt!
 
 ## APIs and services
 
-None yet.
+| Service | Used for |
+|---|---|
+| Web Speech API, speech recognition | Player speech to text. The browser may send audio to its maker (Google for Chrome, Microsoft for Edge) |
+| Web Speech API, speech synthesis | Tourist voices, using voices from the browser or operating system |
 
 ## Art, sound and fonts
 
-None yet.
+Tourist faces are temporary emoji drawn by the operating system. Original art comes later.

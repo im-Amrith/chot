@@ -9,7 +9,7 @@ export const TOURISTS: Record<TouristId, Tourist> = {
   backpacker: {
     id: 'backpacker',
     name: 'Max',
-    personality: 'Ludicrously stingy, proud of it. Calculates everything in bowls of phở.',
+    personality: `Ludicrously stingy, proud of it. Calculates everything in bowls of ${vi.pho}.`,
     likes: 'Bundles, a clear reason for the price',
     hates: 'Vague prices, pressure',
     budget: 9,

@@ -1,0 +1,34 @@
+import type { ClientMessage } from '@chot/shared'
+import { z } from 'zod'
+
+const player = z.enum(['A', 'B'])
+
+const clientMessage: z.ZodType<ClientMessage> = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('create'),
+    mode: z.enum(['quick', 'full']),
+    touristId: z.enum(['backpacker', 'grandpa', 'influencer']).optional(),
+  }),
+  z.object({ type: z.literal('join'), code: z.string().max(8) }),
+  z.object({ type: z.literal('start') }),
+  z.object({ type: z.literal('recordStart'), player }),
+  z.object({ type: z.literal('recordCancel'), player }),
+  z.object({
+    type: z.literal('pitch'),
+    player,
+    // Far more than 12 seconds of speech.
+    transcript: z.string().transform((text) => text.slice(0, 500)),
+  }),
+  z.object({ type: z.literal('chot'), player }),
+  z.object({ type: z.literal('cutIn'), player }),
+  z.object({ type: z.literal('lineDone'), lineId: z.number() }),
+  z.object({ type: z.literal('next') }),
+])
+
+export function parseClientMessage(raw: string): ClientMessage | null {
+  try {
+    return clientMessage.parse(JSON.parse(raw))
+  } catch {
+    return null
+  }
+}

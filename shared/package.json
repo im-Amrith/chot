@@ -8,10 +8,6 @@
     "./tourists": "./src/tourists.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p .",
-    "test": "vitest run"
-  },
-  "devDependencies": {
-    "vitest": "^5.1.2"
+    "typecheck": "tsc -p ."
   }
 }
