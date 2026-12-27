@@ -31,3 +31,14 @@ blockquote { margin: 0; font-size: 28px; font-weight: 600; }
 .status { min-height: 90px; }
 .prompt { font-size: 22px; font-weight: 700; }
 .transcript { font-size: 24px; }
+
+.face.thinking { animation: ponder 1.2s ease-in-out infinite; }
+.dots { font-size: 56px; line-height: 40px; }
+.dots i { display: inline-block; margin: 0 4px; font-style: normal; animation: hop 0.9s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: 0.15s; }
+.dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes ponder { 50% { transform: rotate(-8deg); } }
+@keyframes hop { 40% { transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) {
+  .face.thinking, .dots i { animation: none; }
+}

@@ -164,7 +164,12 @@ describe('Room', () => {
     const { room, start, pitch } = setup({ brain })
     start()
     await pitch()
-    expect(room.view()).toMatchObject({ phase: 'reply', lastChange: { player: 'A', delta: 5 } })
+    expect(room.view()).toMatchObject({
+      phase: 'reply',
+      ai: 'failing',
+      lastChange: { player: 'A', delta: 5 },
+      players: { A: { price: 6 } },
+    })
     error.mockRestore()
   })
 })

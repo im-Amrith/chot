@@ -112,7 +112,9 @@ export function App() {
           Connecting to the server...
         </p>
       )}
-      {view?.mockAi && <span className="badge">Mock AI</span>}
+      {view && view.ai !== 'live' && (
+        <span className="badge">{view.ai === 'mock' ? 'Mock AI' : 'AI offline: scripted reply'}</span>
+      )}
       {screen}
       {toast && (
         <p className="toast" role="alert">
@@ -332,11 +334,13 @@ function Market({ view, talk, early, send, begin, end, showText, onTextSent }: M
       <section className="tourist">
         <h2>{tourist.name}</h2>
         <p>{tourist.personality}</p>
-        <div className="face" role="img" aria-label={line?.emotion ?? 'waiting'}>
+        <div className={`face ${view.phase === 'judging' ? 'thinking' : ''}`} role="img" aria-label={line?.emotion ?? 'waiting'}>
           {view.phase === 'judging' ? '🤔' : FACES[line?.emotion ?? 'happy']}
         </div>
         <p className="mood">{view.phase === 'judging' ? 'thinking...' : line?.emotion}</p>
-        <blockquote aria-live="polite">{line?.text}</blockquote>
+        <blockquote aria-live="polite">
+          {view.phase === 'judging' ? <ThinkingDots /> : line?.text}
+        </blockquote>
       </section>
       {stall('B')}
       <footer>
@@ -354,6 +358,16 @@ function Market({ view, talk, early, send, begin, end, showText, onTextSent }: M
         )}
       </footer>
     </main>
+  )
+}
+
+function ThinkingDots() {
+  return (
+    <span className="dots" aria-label="Thinking">
+      <i>.</i>
+      <i>.</i>
+      <i>.</i>
+    </span>
   )
 }
 

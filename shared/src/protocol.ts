@@ -74,5 +74,6 @@ export interface GameView {
   result: RoundResult | null
   totals: PerPlayer<number>
   winner: PlayerId | 'draw' | null
-  mockAi: boolean
+  /** `mock`: no API key. `failing`: the last reply was scripted because the AI did not answer. */
+  ai: 'live' | 'mock' | 'failing'
 }

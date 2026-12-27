@@ -23,7 +23,6 @@ export type Situation =
   | 'meh'
   // Said by the server at fixed moments, with any brain
   | 'opening'
-  | 'fallback'
   | 'refuseUnsure'
   | 'refusePrice'
   | 'soldChot'
@@ -44,7 +43,6 @@ export const EMOTIONS: Record<Situation, Emotion> = {
   noPrice: 'confused',
   meh: 'bored',
   opening: 'happy',
-  fallback: 'confused',
   refuseUnsure: 'annoyed',
   refusePrice: 'shocked',
   soldChot: 'happy',
@@ -114,10 +112,6 @@ export const LINES: Record<TouristId, Record<Situation, string[]>> = {
       "Hm. I've had more exciting conversations with vending machines, and they gave me snacks.",
       "Okay, but why this hat? Give me a reason. Reasons are free, and I love free things.",
       "I'm listening, but only because listening costs nothing.",
-    ],
-    fallback: [
-      "Sorry, I was counting my coins. Fourteen. Still fourteen. Please, carry on.",
-      "One moment, I thought I saw free samples. False alarm. What were we saying?",
     ],
     refuseUnsure: [
       "Deal? Already? I need three days to buy a banana. Convince me more.",
@@ -203,10 +197,6 @@ export const LINES: Record<TouristId, Record<Situation, string[]>> = {
       "Sorry, dear, I drifted off. Kevin was riding a motorbike. What does the box do?",
       "That's nice. Could you tell me, in simple words, why I'd like this one?",
     ],
-    fallback: [
-      "Sorry, dear, I was miles away. Kevin was there. He says hello. Do carry on.",
-      "Oh! Were you talking to me? I was waving at a statue. Please, continue.",
-    ],
     refuseUnsure: [
       "Oh, not so fast, dear! I haven't told you about Kevin's birthday party yet.",
       "Buy it now? I'm still working out which one of you is the shop.",
@@ -290,10 +280,6 @@ export const LINES: Record<TouristId, Record<Situation, string[]>> = {
       "Hm. That was more of a slideshow than a video. Where's the sparkle?",
       "I'm not feeling it. How will I look in the scarf? This is about me, remember.",
       "Okay, but would that make someone stop scrolling? I stopped listening, and I'm standing right here.",
-    ],
-    fallback: [
-      "Sorry, I was choosing a filter. You both look amazing as cats. Carry on!",
-      "Hold on, somebody liked my post! Oh. It was me. Okay, continue.",
     ],
     refuseUnsure: [
       "Not yet! You can't have the big ending without a makeover scene. Win me over first.",

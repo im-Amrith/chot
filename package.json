@@ -12,7 +12,8 @@
     "typecheck": "concurrently -g -n shared,server,client \"npm run typecheck -w shared\" \"npm run typecheck -w server\" \"npm run typecheck -w client\"",
     "test": "vitest run",
     "build": "concurrently -g -n client,server \"npm run build -w client\" \"npm run build -w server\"",
-    "start": "npm start -w server"
+    "start": "npm start -w server",
+    "tune": "npm run tune -w server --"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

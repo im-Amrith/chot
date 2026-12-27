@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import express from 'express'
+import { createAiBrain, readAiConfig } from './aiBrain'
 import { mockBrain } from './mockBrain'
 import { attachSockets } from './sockets'
 
@@ -28,4 +29,6 @@ const server = app.listen(port, (error) => {
   console.log(`Server listening on http://localhost:${port}`)
 })
 
-attachSockets(server, mockBrain)
+const ai = readAiConfig(process.env)
+console.log(ai ? `Tourists: ${ai.model}` : 'Tourists: mock (no AI key)')
+attachSockets(server, ai ? createAiBrain(ai) : mockBrain)

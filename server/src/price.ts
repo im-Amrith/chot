@@ -17,6 +17,19 @@ function wordsToDigits(text: string): string {
     .replace(/\b(\d+) dollars?(?: and)? (\d{1,2}) cents?\b/g, (_, d, c) => `${d}.${c.padStart(2, '0')} dollars`)
 }
 
+/** Every number said, whether or not it is an offer. */
+export function amountsIn(text: string): number[] {
+  return (wordsToDigits(text.toLowerCase()).match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
+}
+
+/** Amounts of money, written as "$8", "8 dollars" or "eight bucks". */
+export function moneyIn(text: string): number[] {
+  const matches = wordsToDigits(text.toLowerCase()).matchAll(
+    /\$\s?(\d+(?:\.\d+)?)|\b(\d+(?:\.\d+)?)\s(?:dollars?|bucks)\b/g,
+  )
+  return [...matches].map((match) => Number(match[1] ?? match[2]))
+}
+
 /** Amounts that are someone else's price, an old price or a discount. */
 const NOT_AN_OFFER_BEFORE = /\b(?:than|instead of|not|was|from|normally|usually|save|discount(?: of)?)\s+(?:(?:his|her|their|the|a|my|for|at)\s+)?$/
 const NOT_AN_OFFER_AFTER = /^\s*(?:off|discount|cheaper|less|more)\b/

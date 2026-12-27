@@ -1,7 +1,6 @@
 import {
   CHOT_FAIL_PENALTY,
   CUT_IN_SECONDS,
-  NEUTRAL_SCORES,
   PITCH_SECONDS,
   advanceMatch,
   applyPitch,
@@ -28,17 +27,17 @@ import type {
   Tourist,
   TouristLine,
 } from '@chot/shared'
-import type { HistoryEntry, PitchJudgement, TouristBrain } from './brain'
+import type { HistoryEntry, PitchContext, TouristBrain } from './brain'
 import { EMOTIONS, type Situation } from './lines'
-import { scriptedLine } from './mockBrain'
+import { fallbackJudgement, scriptedLine } from './mockBrain'
 
 /** Messages about a game in progress. `create` and `join` are handled before a room exists. */
 export type RoomMessage = Exclude<ClientMessage, { type: 'create' | 'join' }>
 
 /** Extra time for the last words to be transcribed before a silent recording is dropped. */
 const RECORDING_GRACE_MS = 5000
-/** Short pause so the tourist seems to think, even with the instant mock. */
-const THINKING_MS = 700
+/** The tourist seems to think for at least this long, even with the instant mock. */
+const MIN_THINKING_MS = 700
 
 /** The longest a line should take to say. Used if no client reports that it has finished. */
 export function maxLineMs(text: string): number {
@@ -55,6 +54,8 @@ export class Room {
   private lastPitch: GameView['lastPitch'] = null
   private lastChange: GameView['lastChange'] = null
   private notice: GameView['notice'] = null
+  /** True while the last reply was scripted because the AI failed. */
+  private aiFailed = false
   private timer: ReturnType<typeof setTimeout> | undefined
 
   constructor(
@@ -169,7 +170,7 @@ export class Room {
       result: round.result,
       totals: match.totals,
       winner: match.winner,
-      mockAi: this.brain.isMock,
+      ai: this.brain.isMock ? 'mock' : this.aiFailed ? 'failing' : 'live',
     }
   }
 
@@ -278,33 +279,26 @@ export class Room {
     this.notice = null
     this.lastPitch = { player, transcript }
     this.enter('judging')
-    this.after(THINKING_MS, () => void this.judge(player, transcript))
+    void this.judge(player, transcript)
   }
 
   private async judge(player: PlayerId, transcript: string): Promise<void> {
-    let judgement: PitchJudgement
-    try {
-      judgement = await this.brain.judge({
-        tourist: this.tourist,
-        player,
-        transcript,
-        players: this.round.players,
-        history: [...this.history],
-      })
-    } catch (error) {
-      console.error('Tourist brain failed, using a scripted reply:', error)
-      judgement = {
-        ...NEUTRAL_SCORES,
-        reply: scriptedLine({
-          touristId: this.round.touristId,
-          situation: 'fallback',
-          history: this.history,
-        }),
-        emotion: EMOTIONS.fallback,
-        offerPrice: null,
-        tip: { better: '', whyVi: '' },
-      }
+    const context: PitchContext = {
+      tourist: this.tourist,
+      player,
+      transcript,
+      players: this.round.players,
+      history: [...this.history],
     }
+    const pause = new Promise((resolve) => setTimeout(resolve, MIN_THINKING_MS))
+    let failed = false
+    const judgement = await this.brain.judge(context).catch((error: unknown) => {
+      console.error('AI failed, using a scripted reply:', error instanceof Error ? error.message : error)
+      failed = true
+      return fallbackJudgement(context)
+    })
+    await pause
+    this.aiFailed = failed
     this.history.push({ speaker: player, text: transcript })
 
     const before = this.round.players[player].interest

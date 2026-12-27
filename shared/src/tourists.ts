@@ -13,6 +13,7 @@ export const TOURISTS: Record<TouristId, Tourist> = {
     likes: 'Bundles, a clear reason for the price',
     hates: 'Vague prices, pressure',
     budget: 9,
+    priceSense: { fair: 6, outrageous: 13 },
     item: { name: `Conical hat (${vi.conicalHat})`, cost: 2 },
   },
   grandpa: {
@@ -22,6 +23,7 @@ export const TOURISTS: Record<TouristId, Tourist> = {
     likes: 'Patience, simple explanations, kindness',
     hates: 'Being rushed, jargon',
     budget: 16,
+    priceSense: { fair: 11, outrageous: 22 },
     item: { name: 'Lacquer box', cost: 5 },
   },
   influencer: {
@@ -31,6 +33,7 @@ export const TOURISTS: Record<TouristId, Tourist> = {
     likes: 'Flattery plus a concrete benefit',
     hates: 'Being told no without an alternative',
     budget: 14,
+    priceSense: { fair: 9, outrageous: 20 },
     item: { name: 'Silk scarf', cost: 4 },
   },
 }

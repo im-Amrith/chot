@@ -1,4 +1,4 @@
-import { formatMoney, otherPlayer, vi } from '@chot/shared'
+import { NEUTRAL_SCORES, formatMoney, otherPlayer, vi } from '@chot/shared'
 import type { PlayerId, Tourist, TouristId } from '@chot/shared'
 import type { HistoryEntry, PitchContext, PitchJudgement, TouristBrain } from './brain'
 import { EMOTIONS, LINES, type Situation } from './lines'
@@ -158,6 +158,11 @@ export function judgeWithMock(
     offerPrice,
     tip: makeTip(tourist, text, words, price),
   }
+}
+
+/** Keeps the round going when the AI fails: a scripted reply that still hears prices, with neutral scores. */
+export function fallbackJudgement(context: PitchContext): PitchJudgement {
+  return { ...judgeWithMock(context), ...NEUTRAL_SCORES }
 }
 
 /** Plays the whole game with no API key. */

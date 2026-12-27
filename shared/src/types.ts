@@ -22,6 +22,8 @@ export interface Tourist {
   hates: string
   /** Hidden from players. Never send to a client. */
   budget: number
+  /** Loose price feelings for the AI, which is never told the budget. Keep them away from it. */
+  priceSense: { fair: number; outrageous: number }
   item: { name: string; cost: number }
 }
 
