@@ -1,9 +1,15 @@
 import type { TouristId } from '@chot/shared'
 
+export interface SpeakOptions {
+  /** Leaves room for a big moment before the line starts. */
+  delayMs?: number
+  onStart?: () => void
+}
+
 /** The tourist's voice. Swap `browserVoice` for another implementation to change the source. */
 export interface TouristVoice {
   /** Resolves when the line has finished, failed or been cancelled. */
-  speak(text: string, touristId: TouristId): Promise<void>
+  speak(text: string, touristId: TouristId, options?: SpeakOptions): Promise<void>
   cancel(): void
 }
 
@@ -54,7 +60,7 @@ const forEnglishVoice = (text: string) => text.replace(/phở/gi, 'fuh')
 let speaking: { utterance: SpeechSynthesisUtterance; done: () => void } | null = null
 
 export const browserVoice: TouristVoice = {
-  speak(text, touristId) {
+  speak(text, touristId, { delayMs = 0, onStart } = {}) {
     browserVoice.cancel()
     if (!synth) return Promise.resolve()
     return new Promise((resolve) => {
@@ -65,7 +71,7 @@ export const browserVoice: TouristVoice = {
       utterance.pitch = pitch
       utterance.rate = rate
       let startedAt: number | null = null
-      const askedAt = Date.now()
+      const askedAt = Date.now() + delayMs
       const watchdog = setInterval(() => {
         const now = Date.now()
         const stuck =
@@ -81,6 +87,7 @@ export const browserVoice: TouristVoice = {
         utterance,
         done: () => {
           clearInterval(watchdog)
+          clearTimeout(wait)
           resolve()
         },
       }
@@ -94,11 +101,12 @@ export const browserVoice: TouristVoice = {
       }
       utterance.onstart = () => {
         startedAt = Date.now()
+        onStart?.()
       }
       utterance.onend = finishSoon
       utterance.onerror = finish
       speaking = mine
-      synth.speak(utterance)
+      const wait = setTimeout(() => synth.speak(utterance), delayMs)
     })
   },
 

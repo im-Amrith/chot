@@ -20,6 +20,7 @@ import type {
   GameView,
   MatchMode,
   MatchState,
+  Moment,
   PlayerId,
   PlayerView,
   RoundState,
@@ -31,6 +32,8 @@ import type { HistoryEntry, PitchContext, TouristBrain } from './brain'
 import { EMOTIONS, type Situation } from './lines'
 import { fallbackJudgement, scriptedLine } from './mockBrain'
 
+type MomentDetails = Moment extends infer M ? (M extends Moment ? Omit<M, 'id'> : never) : never
+
 /** Messages about a game in progress. `create` and `join` are handled before a room exists. */
 export type RoomMessage = Exclude<ClientMessage, { type: 'create' | 'join' }>
 
@@ -39,9 +42,9 @@ const RECORDING_GRACE_MS = 5000
 /** The tourist seems to think for at least this long, even with the instant mock. */
 const MIN_THINKING_MS = 700
 
-/** The longest a line should take to say. Used if no client reports that it has finished. */
+/** The longest a line should take to say, including a pause for a big moment. Used if no client reports that it has finished. */
 export function maxLineMs(text: string): number {
-  return 3000 + text.split(/\s+/).length * 600
+  return 4500 + text.split(/\s+/).length * 600
 }
 
 /** One game. Owns all state and guarantees that every phase can move on. */
@@ -53,6 +56,8 @@ export class Room {
   private history: HistoryEntry[] = []
   private lastPitch: GameView['lastPitch'] = null
   private lastChange: GameView['lastChange'] = null
+  private moment: Moment | null = null
+  private momentCount = 0
   private notice: GameView['notice'] = null
   /** True while the last reply was scripted because the AI failed. */
   private aiFailed = false
@@ -104,6 +109,7 @@ export class Room {
         if (!result.ok) return result.error
         this.notice = null
         this.setRound(result.round)
+        this.stage({ kind: 'cutIn', player: message.player })
         this.onChange()
         return null
       }
@@ -166,6 +172,7 @@ export class Room {
       line: this.line,
       lastPitch: this.lastPitch,
       lastChange: this.lastChange,
+      moment: this.moment,
       notice: this.notice,
       result: round.result,
       totals: match.totals,
@@ -237,6 +244,10 @@ export class Room {
     this.say(phase, text, EMOTIONS[situation])
   }
 
+  private stage(details: MomentDetails): void {
+    this.moment = { id: ++this.momentCount, ...details }
+  }
+
   private afterLine(): void {
     if (this.round.result) this.endRound()
     else this.enter('waiting')
@@ -245,8 +256,12 @@ export class Room {
   private endRound(): void {
     const { result } = this.round
     if (result?.outcome === 'sold') {
+      this.stage({ kind: 'sold', player: result.winner, how: result.how })
       this.sayScripted('roundEnd', result.how === 'chot' ? 'soldChot' : 'soldDecision', result.winner)
-    } else this.sayScripted('roundEnd', 'walkAway')
+    } else {
+      this.stage({ kind: 'walkAway' })
+      this.sayScripted('roundEnd', 'walkAway')
+    }
   }
 
   private tryChot(player: PlayerId): ServerError | null {
@@ -263,6 +278,7 @@ export class Room {
     }
     this.lastChange = { player, delta: -Math.min(CHOT_FAIL_PENALTY, before.interest) }
     const tooExpensive = before.price !== null && before.price > this.round.budget
+    this.stage({ kind: 'chotFailed', player, reason: tooExpensive ? 'price' : 'interest' })
     this.sayScripted('reply', tooExpensive ? 'refusePrice' : 'refuseUnsure', player)
     return null
   }

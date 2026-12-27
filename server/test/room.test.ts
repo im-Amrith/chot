@@ -90,6 +90,7 @@ describe('Room', () => {
     expect(room.handle({ type: 'chot', player: 'B' })).toBeNull()
     expect(phase()).toBe('roundEnd')
     expect(room.view().result).toMatchObject({ how: 'chot', winner: 'B', price: 5, profit: 3 })
+    expect(room.view().moment).toMatchObject({ kind: 'sold', player: 'B', how: 'chot' })
   })
 
   it('refuses in character when Chốt! fails, and keeps the turn', async () => {
@@ -102,6 +103,7 @@ describe('Room', () => {
     room.handle({ type: 'chot', player: 'A' })
     expect(phase()).toBe('reply')
     expect(room.view().players.A.interest).toBe(interest - 15)
+    expect(room.view().moment).toMatchObject({ kind: 'chotFailed', player: 'A', reason: 'price' })
     finishLine()
     expect(room.view()).toMatchObject({ phase: 'waiting', currentPlayer: 'B' })
   })

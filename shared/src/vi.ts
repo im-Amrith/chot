@@ -4,6 +4,9 @@ export const vi = {
   cutIn: 'Chen ngang!',
   conicalHat: 'nón lá',
   pho: 'phở',
+  /** Shouted when Chốt! fails: "Too expensive!" and "Not yet!" */
+  tooExpensive: 'Mắc quá!',
+  notYet: 'Chưa đâu!',
 
   /** Why the better sentence works. Used by the mock tourist's tips. */
   whyTooShort: 'Một câu đầy đủ giúp khách hiểu rõ ý của bạn.',

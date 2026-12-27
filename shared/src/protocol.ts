@@ -40,6 +40,14 @@ export interface TouristLine {
   emotion: Emotion
 }
 
+/** A big event for the client to stage once. `id` increases with every event in the room. */
+export type Moment = { id: number } & (
+  | { kind: 'sold'; player: PlayerId; how: 'chot' | 'decision' }
+  | { kind: 'chotFailed'; player: PlayerId; reason: 'price' | 'interest' }
+  | { kind: 'cutIn'; player: PlayerId }
+  | { kind: 'walkAway' }
+)
+
 export interface PlayerView {
   interest: number
   price: number | null
@@ -70,6 +78,7 @@ export interface GameView {
   lastPitch: { player: PlayerId; transcript: string } | null
   /** The last interest change this round. */
   lastChange: { player: PlayerId; delta: number } | null
+  moment: Moment | null
   notice: 'retry' | 'pitchLost' | null
   result: RoundResult | null
   totals: PerPlayer<number>

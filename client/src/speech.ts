@@ -1,3 +1,5 @@
+import { openMicrophone } from './micLevel'
+
 /** Player speech to text. Swap `browserSpeech` for another implementation to change the source. */
 export interface SpeechToText {
   start(handlers: SpeechHandlers): SpeechSession
@@ -141,8 +143,7 @@ export async function requestMicrophone(): Promise<SpeechProblem | null> {
   // Undefined on plain http, except on localhost.
   if (!navigator.mediaDevices) return 'denied'
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    for (const track of stream.getTracks()) track.stop()
+    await openMicrophone()
     return null
   } catch (error) {
     const name = error instanceof DOMException ? error.name : ''

@@ -14,6 +14,7 @@ Every third-party library, API, asset and AI tool used in Chốt!
 | Library | Licence | Used for |
 |---|---|---|
 | React, React DOM | MIT | User interface |
+| Fontsource packages for the two fonts below | OFL-1.1 | Serving the fonts from our own site |
 | Express | MIT | Web server |
 | ws | MIT | WebSocket server |
 | zod | MIT | Checking messages from clients and answers from the AI |
@@ -29,9 +30,15 @@ Every third-party library, API, asset and AI tool used in Chốt!
 | Service | Used for |
 |---|---|
 | Groq API | Running the AI model. Receives the text of each pitch, not the audio |
+| Web Audio and Media Capture APIs | Sound effects and the microphone level bars, both on the player's own device |
 | Web Speech API, speech recognition | Player speech to text. The browser may send audio to its maker (Google for Chrome, Microsoft for Edge) |
 | Web Speech API, speech synthesis | Tourist voices, using voices from the browser or operating system |
 
 ## Art, sound and fonts
 
-Tourist faces are temporary emoji drawn by the operating system. Original art comes later.
+| Asset | Licence | Used for or made with |
+|---|---|---|
+| Bungee, by David Jonathan Ross | OFL-1.1 | Game name, signs and prices |
+| Be Vietnam Pro | OFL-1.1 | Subtitles and all other text |
+| Tourists, stalls, items, scale and market scene | Original | SVG drawn in code with Claude Code |
+| All sound effects | Original | Generated in code with Web Audio, no sound files |
