@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import express from 'express'
 import { createAiBrain, readAiConfig } from './aiBrain'
+import { cappedFetch, readLimits, shareBrain } from './limits'
 import { mockBrain } from './mockBrain'
 import { attachSockets } from './sockets'
 import { readVoiceConfig } from './voiceToken'
@@ -15,8 +16,13 @@ if (existsSync(envFile)) process.loadEnvFile(envFile)
 const port = Number(process.env.PORT) || 3001
 const app = express()
 
+const ai = readAiConfig(process.env)
+const voice = readVoiceConfig(process.env)
+const limits = readLimits(process.env)
+
+/** For the host's health check. Also shows whether the keys were found, but never the keys. */
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true })
+  res.json({ ok: true, ai: ai !== null, voice: voice !== null })
 })
 
 // After `npm run build`, `npm start` serves the client too.
@@ -30,10 +36,15 @@ const server = app.listen(port, (error) => {
   console.log(`Server listening on http://localhost:${port}`)
 })
 
-const ai = readAiConfig(process.env)
-console.log(ai ? `Tourists: ${ai.model}` : 'Tourists: mock (no AI key)')
-
-const voice = readVoiceConfig(process.env)
+console.log(
+  ai
+    ? `Tourists: ${ai.model}, at most ${limits.aiPerDay} AI requests a day and ${limits.aiPerVisitor} pitches per visitor`
+    : 'Tourists: mock (no AI key)',
+)
 console.log(voice ? 'Live voice: Agora' : 'Live voice: off (no Agora keys)')
 
-attachSockets(server, ai ? createAiBrain(ai) : mockBrain, voice)
+const brain = ai ? createAiBrain(ai, { fetch: cappedFetch(limits.aiPerDay) }) : mockBrain
+attachSockets(server, shareBrain(brain, limits.aiPerVisitor), voice)
+
+// In a container Node ignores this signal unless told otherwise, and the host would have to wait.
+process.on('SIGTERM', () => process.exit(0))

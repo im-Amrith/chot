@@ -24,6 +24,7 @@ const ERRORS: Partial<Record<ServerError, string>> = {
   roomNotFound: 'That game has ended. Start a new one.',
   wrongCode: 'No game has that code. Check the four letters with your rival.',
   roomFull: 'That game already has two players. Ask for a new code, or invite someone yourself.',
+  slowDown: 'That was a lot of tries. Take a phở break and come back in a few minutes.',
   replaced: 'Your stall is now open in another tab.',
 }
 

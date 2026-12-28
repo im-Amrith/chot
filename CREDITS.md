@@ -24,6 +24,7 @@ Every third-party library, API, asset and AI tool used in Chốt!
 | TypeScript | Apache-2.0 | Type checking |
 | Vitest | MIT | Tests |
 | tsx | MIT | Running the server in development |
+| Node.js, official Docker image `node:26-slim` | MIT | Running the server |
 | concurrently | MIT | Starting client and server together |
 | @types/* (DefinitelyTyped) | MIT | Type definitions |
 
@@ -32,6 +33,7 @@ Every third-party library, API, asset and AI tool used in Chốt!
 | Service | Used for |
 |---|---|
 | Agora RTC | Carries the players' live voices in two-device games. The SDK also sends connection statistics to Agora |
+| Railway | Hosting the public version |
 | Groq API | Running the AI model. Receives the text of each pitch, not the audio |
 | Web Audio and Media Capture APIs | Sound effects and the microphone level bars, both on the player's own device |
 | Web Speech API, speech recognition | Player speech to text. The browser may send audio to its maker (Google for Chrome, Microsoft for Edge) |

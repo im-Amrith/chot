@@ -3,6 +3,7 @@ import type { MatchMode, PlayerId, ServerMessage, Tourist, TouristId } from '@ch
 import { TOURISTS } from '@chot/shared/tourists'
 import { WebSocketServer, type WebSocket } from 'ws'
 import type { TouristBrain } from './brain'
+import { Doorman, visitorOf } from './limits'
 import { parseClientMessage } from './messages'
 import { Room } from './room'
 import { Table, type Client, type TableMessage } from './table'
@@ -12,6 +13,11 @@ import { grantVoice, type VoiceConfig } from './voiceToken'
 const EMPTY_ROOM_MS = 10 * 60 * 1000
 /** How often two-device connections are checked. A dead one is noticed within two beats. */
 const BEAT_MS = 5000
+/** Far more than anybody can press or say. */
+const MAX_MESSAGES = 300
+const MESSAGE_WINDOW_MS = 5000
+/** Keeps memory in check. */
+const MAX_GAMES = 300
 /** No I or O, which are easy to misread. */
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
 
@@ -29,7 +35,13 @@ function castFor(mode: MatchMode, touristId: TouristId = 'backpacker'): Tourist[
   return mode === 'full' ? Object.values(TOURISTS) : [TOURISTS[touristId]]
 }
 
-export function attachSockets(server: Server, brain: TouristBrain, voice: VoiceConfig | null): void {
+export function attachSockets(
+  server: Server,
+  /** The visitor who opens a game pays for its AI. */
+  brainFor: (visitor: string | null) => TouristBrain,
+  voice: VoiceConfig | null,
+): void {
+  const doorman = new Doorman()
   /** One-laptop games. */
   const rooms = new Map<string, RoomEntry>()
   /** Two-device games. */
@@ -43,9 +55,9 @@ export function attachSockets(server: Server, brain: TouristBrain, voice: VoiceC
     }
   }
 
-  function createRoom(mode: MatchMode, touristId?: TouristId): RoomEntry {
+  function createRoom(visitor: string | null, mode: MatchMode, touristId?: TouristId): RoomEntry {
     const sockets = new Set<WebSocket>()
-    const room = new Room(newCode(), mode, castFor(mode, touristId), brain, () => {
+    const room = new Room(newCode(), mode, castFor(mode, touristId), brainFor(visitor), () => {
       const view = room.view()
       for (const socket of sockets) send(socket, { type: 'state', view })
     })
@@ -54,9 +66,9 @@ export function attachSockets(server: Server, brain: TouristBrain, voice: VoiceC
     return entry
   }
 
-  function createTable(mode: MatchMode, touristId?: TouristId): Table {
+  function createTable(visitor: string | null, mode: MatchMode, touristId?: TouristId): Table {
     const code = newCode()
-    const table = new Table(code, mode, castFor(mode, touristId), brain, () => {
+    const table = new Table(code, mode, castFor(mode, touristId), brainFor(visitor), () => {
       table.dispose()
       tables.delete(code)
     })
@@ -73,7 +85,10 @@ export function attachSockets(server: Server, brain: TouristBrain, voice: VoiceC
     }, EMPTY_ROOM_MS)
   }
 
-  new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 }).on('connection', (socket) => {
+  new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 }).on('connection', (socket, request) => {
+    const visitor = visitorOf(request)
+    if (!doorman.enter(visitor)) return socket.close(1013, 'Too many connections')
+    let messages = { count: 0, since: Date.now() }
     const client: Client = { send: (message) => send(socket, message) }
     let current: RoomEntry | null = null
     let table: Table | null = null
@@ -113,20 +128,39 @@ export function attachSockets(server: Server, brain: TouristBrain, voice: VoiceC
       table = null
     }
 
+    function mayOpenGame(): boolean {
+      if (rooms.size + tables.size < MAX_GAMES && doorman.mayOpenGame(visitor)) return true
+      client.send({ type: 'error', error: 'slowDown' })
+      return false
+    }
+
+    function mayTryCode(): boolean {
+      if (doorman.mayTryCode(visitor)) return true
+      client.send({ type: 'error', error: 'slowDown' })
+      return false
+    }
+
+    function wrongCode(error: 'wrongCode' | 'roomNotFound'): void {
+      doorman.countWrongCode(visitor)
+      client.send({ type: 'error', error })
+    }
+
     function handleTable(message: TableMessage): void {
       switch (message.type) {
         case 'createOnline': {
-          const next = createTable(message.mode, message.touristId)
+          if (!mayOpenGame()) return
+          const next = createTable(visitor, message.mode, message.touristId)
           enterTable(next)
           next.sit(client)
           return
         }
         case 'joinOnline': {
+          if (message.key === undefined && !mayTryCode()) return
           const next = tables.get(message.code.trim().toUpperCase())
           if (message.key !== undefined) {
             if (next?.comeBack(message.key, client)) enterTable(next)
             else client.send({ type: 'error', error: 'roomNotFound' })
-          } else if (!next) client.send({ type: 'error', error: 'wrongCode' })
+          } else if (!next) wrongCode('wrongCode')
           else if (next.has(client)) return
           else if (next.sit(client)) enterTable(next)
           else client.send({ type: 'error', error: 'roomFull' })
@@ -149,15 +183,21 @@ export function attachSockets(server: Server, brain: TouristBrain, voice: VoiceC
     socket.on('pong', () => (answered = true))
 
     socket.on('message', (data) => {
+      const now = Date.now()
+      if (now - messages.since > MESSAGE_WINDOW_MS) messages = { count: 0, since: now }
+      if (++messages.count > MAX_MESSAGES) return socket.terminate()
+
       const message = parseClientMessage(String(data))
       if (!message) return send(socket, { type: 'error', error: 'badMessage' })
 
       switch (message.type) {
         case 'create':
-          return enterRoom(createRoom(message.mode, message.touristId))
+          if (mayOpenGame()) enterRoom(createRoom(visitor, message.mode, message.touristId))
+          return
         case 'join': {
+          if (!mayTryCode()) return
           const entry = rooms.get(message.code.toUpperCase())
-          return entry ? enterRoom(entry) : send(socket, { type: 'error', error: 'roomNotFound' })
+          return entry ? enterRoom(entry) : wrongCode('roomNotFound')
         }
         case 'createOnline':
         case 'joinOnline':
@@ -185,6 +225,7 @@ export function attachSockets(server: Server, brain: TouristBrain, voice: VoiceC
     socket.on('error', (error) => console.error('Socket error:', error.message))
 
     socket.on('close', () => {
+      doorman.exit(visitor)
       clearInterval(beat)
       table?.drop(client)
       if (!current) return

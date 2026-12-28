@@ -53,6 +53,8 @@ export type ServerError =
   | 'paused'
   /** The same stall was opened in another tab. */
   | 'replaced'
+  /** Too many games or wrong codes from one address. */
+  | 'slowDown'
 
 /** What a browser needs to enter the live voice channel. The token is short-lived. */
 export interface VoiceGrant {

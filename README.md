@@ -25,9 +25,30 @@ For AI tourists, copy `.env.example` to `.env` and fill in `LLM_BASE_URL`, `LLM_
 
 Fill in `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` in `.env` from an Agora project. Choose "Play on two laptops", then send your rival the link or the 4-letter code. Both players should wear headphones. Without the Agora keys the game still works, but the players cannot hear each other through it.
 
-Browsers only allow the microphone on `https://` addresses or `localhost`, so the second laptop needs an HTTPS address. `npm run build` and `npm start` serve the whole game from port 3001, ready to put behind one.
+Browsers only allow the microphone on `https://` addresses or `localhost`, so the second laptop needs an HTTPS address. See [Put it online](#put-it-online).
 
 If a player loses the connection, their stall is held for 30 seconds.
+
+### Put it online
+
+The `Dockerfile` builds one Node service that serves the game and its WebSocket on the port in `PORT`. The host must provide HTTPS and support WebSockets. It must run exactly one copy, because games live in memory: a restart or a new deploy ends the games being played.
+
+We chose [Railway](https://railway.com)'s free plan. Connect the repo, set the health check path to `/api/health`, and add these variables in the dashboard: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`. The service sleeps when nobody plays, so open the link shortly before a demo.
+
+`/api/health` answers `{"ok":true,"ai":true,"voice":true}`. `ai` or `voice` is `false` when its keys are missing.
+
+Limits that protect a public link:
+
+| Limit | Default |
+|---|---|
+| AI requests a day, everybody together | 90, or `AI_DAILY_LIMIT` |
+| AI pitches a day in games one visitor opened | 48, or `AI_VISITOR_DAILY_LIMIT` |
+| New games per visitor | 40 an hour |
+| Wrong room codes per visitor | 30 in 5 minutes |
+| Connections per visitor | 60 at once |
+| Games at once | 300 |
+
+When an AI limit is reached, scripted tourist replies take over and the badge says so. A visitor is an IP address, so people on one network share these. Your own computer has no visitor limits, only the daily one. The counts are in memory and start again when the server restarts, so also set a spending limit with your AI provider if you pay for it.
 
 | Command | What it does |
 |---|---|
