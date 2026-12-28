@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { CHOT_MIN_INTEREST, formatMoney, vi } from '@chot/shared'
 import type { GameView, MatchMode, PlayerId, TouristId } from '@chot/shared'
 import { KEYS, PLAYERS } from './keys'
@@ -20,6 +20,47 @@ const STEPS: { key: 'talk' | 'chot' | 'cutIn'; title: string; text: string }[] =
   { key: 'cutIn', title: vi.cutIn, text: "Cut in on your rival's turn, once a round." },
 ]
 
+/** A short silent round, so a first-time visitor sees the game before playing it. */
+function HowToPlay() {
+  const small = useRef<HTMLVideoElement>(null)
+  const large = useRef<HTMLVideoElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  const open = () => {
+    small.current?.pause()
+    dialog.current?.showModal()
+    if (!large.current) return
+    large.current.currentTime = 0
+    // A browser may refuse to start it. The controls are there for that.
+    large.current.play().catch(() => {})
+  }
+  const closed = () => {
+    large.current?.pause()
+    if (!calm) small.current?.play().catch(() => {})
+  }
+  return (
+    <>
+      <button className="howto" onClick={open} aria-label="Watch how to play, 15 seconds, no sound">
+        <video ref={small} src="/how-to-play.mp4" poster="/how-to-play.jpg" autoPlay={!calm} muted loop playsInline />
+        <b>How to play</b>
+      </button>
+      <dialog
+        ref={dialog}
+        className="howto-large"
+        aria-label="How to play"
+        onClose={closed}
+        onClick={(event) => event.target === event.currentTarget && dialog.current?.close()}
+      >
+        <video ref={large} src="/how-to-play.mp4" poster="/how-to-play.jpg" preload="none" muted loop playsInline controls />
+        <button className="big" onClick={() => dialog.current?.close()}>
+          Got it
+        </button>
+      </dialog>
+    </>
+  )
+}
+
 export type Play = (mode: MatchMode, touristId?: TouristId) => void
 
 export function Title(props: {
@@ -36,16 +77,19 @@ export function Title(props: {
       <h1 className="marquee">{vi.gameName}</h1>
       <p className="tagline">Two stalls. One impossible tourist. The best English closes the deal.</p>
 
-      <div className="cast">
-        {CAST.map(({ id, name, is }) => (
-          <button key={id} disabled={!ready} onClick={() => start('quick', id)}>
-            <Tourist id={id} expression="happy" />
-            <span className="plate">
-              <b>Sell to {name}</b>
-              <span>{is}</span>
-            </span>
-          </button>
-        ))}
+      <div className="arena">
+        <HowToPlay />
+        <div className="cast">
+          {CAST.map(({ id, name, is }) => (
+            <button key={id} disabled={!ready} onClick={() => start('quick', id)}>
+              <Tourist id={id} expression="happy" />
+              <span className="plate">
+                <b>Sell to {name}</b>
+                <span>{is}</span>
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="title-bar">

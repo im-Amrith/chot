@@ -56,6 +56,11 @@ Every third-party library, API, asset and AI tool used in Chốt!
 |---|---|---|
 | Playwright | Apache-2.0 | Testing in a real browser, taking screenshots and printing the deck to PDF |
 | Google Chrome | Proprietary, free | Running those tests |
+| Kokoro and kokoro-onnx | Apache-2.0 (model), MIT (code) | Reference voices for the demo video |
+| Chatterbox Turbo, by Resemble AI | MIT | Synthetic voices in the demo video |
+| three.js | MIT | The 3D laptops in the demo video |
+| FFmpeg | LGPL/GPL | Editing the videos |
+| Claude | Proprietary | Making the demo and how-to-play videos, including the original music |
 | Docker | Apache-2.0 (Docker Engine) | Building and testing the container |
 
 The figures in the pitch deck are from EF, Vietnam's Government News, Nhan Dan, Agora and Groq. Links are in [submission/PITCH.md](submission/PITCH.md).
