@@ -1,13 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ClientMessage, GameView, Moment } from '@chot/shared'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { momentPauseMs } from '@chot/shared'
+import type { ClientMessage, GameView } from '@chot/shared'
+import type { LiveVoiceCall } from './liveVoice'
 import { browserVoice } from './voice'
 
-/** Lets the stamp and its sound land before the tourist talks over them. */
-function pauseFor(moment: Moment): number {
-  if (moment.kind === 'sold') return 1500
-  if (moment.kind === 'chotFailed') return 1400
-  return 0
-}
+/** The tourist's voice in the Agora channel, when the server uses one. */
+export type AgentVoice = Pick<LiveVoiceCall, 'hearTourist' | 'hushTourist'>
 
 /**
  * Speaks each new tourist line once, and tells the server when it has finished.
@@ -16,9 +14,12 @@ function pauseFor(moment: Moment): number {
 export function useTouristVoice(
   view: GameView | null,
   send: (message: ClientMessage) => void,
+  agent: RefObject<AgentVoice | null>,
 ): boolean {
   const [speaking, setSpeaking] = useState(false)
   const spoken = useRef<{ room: string; line: number; moment: number } | null>(null)
+  const agentLine = useRef<number | null>(null)
+  agentLine.current = view?.online?.agentLine ?? null
   const room = view?.code
   const phase = view?.phase
   const line = view?.line
@@ -29,6 +30,7 @@ export function useTouristVoice(
     if (!room || !line || !touristId || (phase !== 'intro' && phase !== 'reply' && phase !== 'roundEnd')) {
       // Never talk over a player's turn.
       browserVoice.cancel()
+      agent.current?.hushTourist()
       return
     }
     const last = spoken.current
@@ -38,17 +40,24 @@ export function useTouristVoice(
     if (last?.room !== room && phase === 'roundEnd') return
 
     const isNewMoment = moment && last?.room === room && moment.id !== last.moment
-    void browserVoice
-      .speak(line.text, touristId, {
-        delayMs: isNewMoment ? pauseFor(moment) : 0,
-        onStart: () => setSpeaking(true),
-      })
-      .then(() => {
-        // A newer line may already be playing.
-        if (spoken.current?.line === line.id) setSpeaking(false)
-        send({ type: 'lineDone', lineId: line.id })
-      })
-  }, [room, phase, line, moment, touristId, send])
+    const delayMs = isNewMoment ? momentPauseMs(moment) : 0
+    const onStart = () => setSpeaking(true)
+    const isExpected = () => agentLine.current === line.id
+    const byAgent = isExpected()
+      ? (agent.current?.hearTourist({ text: line.text, isExpected, delayMs, onStart }) ?? Promise.resolve(false))
+      : null
+    if (!byAgent) agent.current?.hushTourist()
+    const said = byAgent
+      ? byAgent.then((heard) => {
+          if (!heard && spoken.current?.line === line.id) return browserVoice.speak(line.text, touristId, { onStart })
+        })
+      : browserVoice.speak(line.text, touristId, { delayMs, onStart })
+    void said.then(() => {
+      // A newer line may already be playing.
+      if (spoken.current?.line === line.id) setSpeaking(false)
+      send({ type: 'lineDone', lineId: line.id })
+    })
+  }, [room, phase, line, moment, touristId, send, agent])
 
   return speaking
 }

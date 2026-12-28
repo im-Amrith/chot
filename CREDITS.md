@@ -33,6 +33,7 @@ Every third-party library, API, asset and AI tool used in Chốt!
 | Service | Used for |
 |---|---|
 | Agora RTC | Carries the players' live voices in two-device games. The SDK also sends connection statistics to Agora |
+| Agora Conversational AI, with OpenAI TTS-1 | Optional: the tourist's voice in two-device games. Receives the tourist's lines, not the players' voices |
 | Railway | Hosting the public version |
 | Groq API | Running the AI model. Receives the text of each pitch, not the audio |
 | Web Audio and Media Capture APIs | Sound effects and the microphone level bars, both on the player's own device |

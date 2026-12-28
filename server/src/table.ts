@@ -13,6 +13,7 @@ import type {
 } from '@chot/shared'
 import type { TouristBrain } from './brain'
 import { Room, type RoomMessage } from './room'
+import { RoundVoice, type AgentService } from './touristAgent'
 
 /** One connected browser. */
 export interface Client {
@@ -43,6 +44,7 @@ export class Table {
   private readyTimer: ReturnType<typeof setTimeout> | undefined
   /** Whose browser has finished speaking the current tourist line. */
   private heard = { lineId: 0, by: new Set<PlayerId>() }
+  private readonly voice: RoundVoice | null
 
   constructor(
     code: string,
@@ -50,10 +52,13 @@ export class Table {
     tourists: Tourist[],
     brain: TouristBrain,
     private readonly onEmpty: () => void,
+    /** Null when browsers voice the tourist. */
+    agents: AgentService | null = null,
   ) {
     const seat = (): Seat => ({ state: 'empty', key: newKey(), client: null, awaySince: 0 })
     this.seats = { A: seat(), B: seat() }
     this.channel = `chot-${code}-${newKey().slice(0, 12)}`
+    this.voice = agents && new RoundVoice(agents, this.channel, () => this.broadcast())
     this.room = new Room(code, mode, tourists, brain, () => this.broadcast())
   }
 
@@ -143,6 +148,7 @@ export class Table {
   dispose(): void {
     clearTimeout(this.readyTimer)
     for (const id of PLAYERS) clearTimeout(this.seats[id].hold)
+    this.voice?.stop()
     this.room.dispose()
   }
 
@@ -174,6 +180,8 @@ export class Table {
       this.onEmpty()
       return
     }
+    // The match cannot go on without them, so nothing more will be said.
+    if (seat.state === 'gone') this.voice?.stop()
     this.room.handle({ type: 'recordCancel', player })
     this.finishLine()
     this.broadcast()
@@ -191,6 +199,7 @@ export class Table {
     if (lineId === undefined || this.heard.lineId !== lineId) return
     const here = PLAYERS.filter((id) => this.seats[id].state === 'here')
     if (here.length === 0 || !here.every((id) => this.heard.by.has(id))) return
+    if (this.room.view().phase === 'roundEnd') this.voice?.stop()
     this.room.handle({ type: 'lineDone', lineId })
   }
 
@@ -214,6 +223,7 @@ export class Table {
 
   private broadcast(): void {
     const view = this.room.view()
+    this.voice?.follow(view)
     const { A, B } = this.seats
     const holds = PLAYERS.filter((id) => this.seats[id].state === 'away').map(
       (id) => this.seats[id].awaySince + REJOIN_SECONDS * 1000 - Date.now(),
@@ -224,6 +234,7 @@ export class Table {
         seats: { A: A.state, B: B.state },
         holdMs: holds.length > 0 ? Math.max(0, ...holds) : null,
         ready: { A: this.ready.has('A'), B: this.ready.has('B') },
+        agentLine: this.voice?.agentLine ?? null,
       }
       this.seats[you].client?.send({ type: 'state', view: { ...view, online } })
     }

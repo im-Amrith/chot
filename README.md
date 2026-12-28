@@ -29,6 +29,17 @@ Browsers only allow the microphone on `https://` addresses or `localhost`, so th
 
 If a player loses the connection, their stall is held for 30 seconds.
 
+### The tourist as a voice in the channel (optional)
+
+With `TOURIST_VOICE=agora`, an Agora Conversational AI agent joins the voice channel of a two-laptop game and says the tourist's lines. It needs only the two Agora values above. Without the setting, and in one-laptop games, the browser speaks.
+
+- Our server still writes every line and decides every sale. The agent only reads lines out through Agora's speak endpoint.
+- It cannot hear the players. It has no speech recognition and listens to a user who is never in the channel.
+- If it fails or is late, the browser voice says the line.
+- There is a pause of about 2 to 5 seconds before it speaks, longer than with the browser voice.
+- One agent works for one round, then leaves. It also leaves when the players go or the server shuts down, and Agora ends any session after 5 minutes. On Railway, set `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=10` so that a deploy leaves time to stop it.
+- Agora gives 300 free agent minutes a month across your whole account, then charges per minute. The server starts at most 50 sessions of 5 minutes a month in its Agora project, and none if it cannot check the count. Other projects in the same account are not counted.
+
 ### Put it online
 
 The `Dockerfile` builds one Node service that serves the game and its WebSocket on the port in `PORT`. The host must provide HTTPS and support WebSockets. It must run exactly one copy, because games live in memory: a restart or a new deploy ends the games being played.

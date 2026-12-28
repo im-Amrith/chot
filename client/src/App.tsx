@@ -13,7 +13,7 @@ import { browserSpeech, requestMicrophone, type SpeechProblem } from './speech'
 import { useGame } from './useGame'
 import { useLiveVoice } from './useLiveVoice'
 import { useTalk } from './useTalk'
-import { useTouristVoice } from './useTouristVoice'
+import { useTouristVoice, type AgentVoice } from './useTouristVoice'
 
 const ERRORS: Partial<Record<ServerError, string>> = {
   noPrice: `Say a price first, then press ${vi.gameName}`,
@@ -75,7 +75,8 @@ export function App() {
   const thisRound = view ? `${view.code}${view.roundNumber}` : ''
   const reviewing = view?.phase === 'roundEnd' && reviewed === thisRound
 
-  const speaking = useTouristVoice(view, send)
+  const agentVoice = useRef<AgentVoice | null>(null)
+  const speaking = useTouristVoice(view, send, agentVoice)
   const { talk, begin, end } = useTalk(view, reviewing, send, {
     onSilence: () => setToast("We didn't hear anything. Try again, it's free."),
     onTap: () => setToast('Hold the key down while you speak.'),
@@ -112,6 +113,7 @@ export function App() {
     getGrant,
   })
   releaseMic.current = voice.releaseMic
+  agentVoice.current = voice
 
   const isPlaying = view !== null && view.phase !== 'matchEnd'
   useEffect(() => {

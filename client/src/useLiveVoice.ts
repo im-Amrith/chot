@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { VoiceGrant } from '@chot/shared'
-import { agoraVoice, type LiveVoiceCall, type VoiceStatus } from './liveVoice'
+import { agoraVoice, type LiveVoiceCall, type TouristLineOptions, type VoiceStatus } from './liveVoice'
 
 interface Options {
   /** The room to talk in, or null to stay out. */
@@ -32,5 +32,10 @@ export function useLiveVoice({ room, withMic, ducked, getGrant }: Options) {
   useEffect(() => call.current?.setDucked(ducked), [ducked])
 
   const releaseMic = useCallback(() => call.current?.releaseMic() ?? false, [])
-  return { status, releaseMic }
+  const hearTourist = useCallback(
+    (options: TouristLineOptions) => call.current?.hearTourist(options) ?? Promise.resolve(false),
+    [],
+  )
+  const hushTourist = useCallback(() => call.current?.hushTourist(), [])
+  return { status, releaseMic, hearTourist, hushTourist }
 }

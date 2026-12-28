@@ -7,6 +7,7 @@ import { Doorman, visitorOf } from './limits'
 import { parseClientMessage } from './messages'
 import { Room } from './room'
 import { Table, type Client, type TableMessage } from './table'
+import type { AgentService } from './touristAgent'
 import { grantVoice, type VoiceConfig } from './voiceToken'
 
 /** How long an empty one-laptop room survives, so a refresh or a dropped connection can return to it. */
@@ -40,6 +41,7 @@ export function attachSockets(
   /** The visitor who opens a game pays for its AI. */
   brainFor: (visitor: string | null) => TouristBrain,
   voice: VoiceConfig | null,
+  agents: AgentService | null = null,
 ): void {
   const doorman = new Doorman()
   /** One-laptop games. */
@@ -71,7 +73,8 @@ export function attachSockets(
     const table = new Table(code, mode, castFor(mode, touristId), brainFor(visitor), () => {
       table.dispose()
       tables.delete(code)
-    })
+    }, agents)
+    agents?.prepare()
     tables.set(code, table)
     return table
   }

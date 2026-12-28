@@ -5,6 +5,7 @@ import { createAiBrain, readAiConfig } from './aiBrain'
 import { cappedFetch, readLimits, shareBrain } from './limits'
 import { mockBrain } from './mockBrain'
 import { attachSockets } from './sockets'
+import { SESSIONS_PER_MONTH, SESSION_MINUTES, agoraAgents, wantsAgent } from './touristAgent'
 import { readVoiceConfig } from './voiceToken'
 
 // src/ and dist/ are both two levels below the repo root.
@@ -43,8 +44,19 @@ console.log(
 )
 console.log(voice ? 'Live voice: Agora' : 'Live voice: off (no Agora keys)')
 
+const agents = voice && wantsAgent(process.env) ? agoraAgents(voice) : null
+if (agents) {
+  console.log(`Tourist voice: Agora agent, at most ${SESSIONS_PER_MONTH} sessions of ${SESSION_MINUTES} minutes a month`)
+} else console.log('Tourist voice: browser')
+
 const brain = ai ? createAiBrain(ai, { fetch: cappedFetch(limits.aiPerDay) }) : mockBrain
-attachSockets(server, shareBrain(brain, limits.aiPerVisitor), voice)
+attachSockets(server, shareBrain(brain, limits.aiPerVisitor), voice, agents)
 
 // In a container Node ignores this signal unless told otherwise, and the host would have to wait.
-process.on('SIGTERM', () => process.exit(0))
+// Agents are stopped first, because Agora counts every minute they stay.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    setTimeout(() => process.exit(0), 5000).unref()
+    void Promise.resolve(agents?.stopAll()).finally(() => process.exit(0))
+  })
+}

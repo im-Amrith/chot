@@ -1,3 +1,4 @@
+import { FIRST_RESERVED_UID } from '@chot/shared'
 import type { ClientMessage } from '@chot/shared'
 import { z } from 'zod'
 
@@ -18,7 +19,7 @@ const clientMessage: z.ZodType<ClientMessage> = z.discriminatedUnion('type', [
     key: z.string().max(64).optional(),
   }),
   z.object({ type: z.literal('leave') }),
-  z.object({ type: z.literal('voiceToken'), uid: z.int().min(1).max(2 ** 31 - 1) }),
+  z.object({ type: z.literal('voiceToken'), uid: z.int().min(1).max(FIRST_RESERVED_UID - 1) }),
   z.object({ type: z.literal('live'), text: z.string().transform((text) => text.slice(0, 500)) }),
   z.object({ type: z.literal('join'), code: z.string().max(8) }),
   z.object({ type: z.literal('start') }),

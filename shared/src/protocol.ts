@@ -75,6 +75,8 @@ export interface OnlineView {
   holdMs: number | null
   /** Who has finished reading the feedback. */
   ready: PerPlayer<boolean>
+  /** The tourist line that a voice in the Agora channel says, or null if the browser should say it. */
+  agentLine: number | null
 }
 
 export type ServerMessage =
@@ -101,6 +103,20 @@ export type Moment = { id: number } & (
   | { kind: 'cutIn'; player: PlayerId }
   | { kind: 'walkAway' }
 )
+
+/** Lets the stamp and its sound land before the tourist talks over them. */
+export function momentPauseMs(moment: Moment): number {
+  if (moment.kind === 'sold') return 1500
+  if (moment.kind === 'chotFailed') return 1400
+  return 0
+}
+
+/** Users of the voice channel from here on belong to the server. Browsers must pick a lower number. */
+export const FIRST_RESERVED_UID = 2_000_000_000
+/** The tourist's voice. */
+export const AGENT_UID = FIRST_RESERVED_UID + 1
+/** Never in the channel. The agent listens to this user, and so to nobody. */
+export const NOBODY_UID = FIRST_RESERVED_UID + 2
 
 export interface PlayerView {
   interest: number

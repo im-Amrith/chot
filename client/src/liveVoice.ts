@@ -1,3 +1,4 @@
+import { AGENT_UID, FIRST_RESERVED_UID } from '@chot/shared'
 import type { VoiceGrant } from '@chot/shared'
 import type { IAgoraRTCClient, IMicrophoneAudioTrack, IRemoteAudioTrack } from 'agora-rtc-sdk-ng'
 
@@ -22,12 +23,25 @@ export interface LiveVoiceOptions {
   onStatus(status: VoiceStatus): void
 }
 
+export interface TouristLineOptions {
+  text: string
+  /** Turns false when the server finds that the agent cannot say this line. */
+  isExpected(): boolean
+  /** Extra time before the line may begin, for a big moment. */
+  delayMs: number
+  onStart(): void
+}
+
 /** One stay in a voice channel. */
 export interface LiveVoiceCall {
   /** Turns the rival down, so the tourist or this player's own microphone is not disturbed. */
   setDucked(ducked: boolean): void
   /** Gives the microphone up to speech recognition. True if we were using it. */
   releaseMic(): boolean
+  /** Listens to the tourist's agent. Resolves to true once a line has ended, or false if none came. */
+  hearTourist(options: TouristLineOptions): Promise<boolean>
+  /** Silences the agent, for example because a microphone is about to open. */
+  hushTourist(): void
   leave(): void
 }
 
@@ -40,10 +54,23 @@ const FULL_VOLUME = 100
 const DUCKED_VOLUME = 12
 const RETRY_MS = 5000
 
+/** From 0 to 1. The agent sends pure silence between lines. */
+const SPEAKING_LEVEL = 0.01
+/** Longer than a pause between two sentences. */
+const LINE_OVER_MS = 900
+/** The stream sometimes stalls in the middle of a line. Silence this early is that, unless it lasts. */
+const STALL_MS = 3000
+/** No voice of ours is faster than this. */
+const MIN_WORD_MS = 230
+/** What is left of an earlier line has died away after this much silence. */
+const FRESH_MS = 250
+const MAX_START_MS = 5000
+const MAX_LINE_MS = 25_000
+
 export const agoraVoice: LiveVoice = {
   join({ withMic, getGrant, onStatus }) {
     // A new one for every stay, so a refresh cannot clash with the connection it replaces.
-    const uid = 1 + Math.floor(Math.random() * (2 ** 31 - 2))
+    const uid = 1 + Math.floor(Math.random() * (FIRST_RESERVED_UID - 1))
     let left = false
     let wantsMic = withMic
     let ducked = false
@@ -51,11 +78,24 @@ export const agoraVoice: LiveVoice = {
     let mic: IMicrophoneAudioTrack | null = null
     let retry: ReturnType<typeof setTimeout> | undefined
     const remote = new Set<IRemoteAudioTrack>()
+    let connected = false
+    let agent: IRemoteAudioTrack | null = null
+    /** Only while a line is expected, so a late one cannot talk into a microphone. */
+    let agentAudible = false
+    let stopHearing: ((heard: boolean) => void) | null = null
+
+    function letAgentSpeak(audible: boolean): void {
+      agentAudible = audible
+      agent?.setVolume(audible ? FULL_VOLUME : 0)
+    }
 
     const report = (status: VoiceStatus) => {
       if (!left) onStatus(status)
     }
-    const reportConnected = () => report(mic ? 'on' : 'listenOnly')
+    const reportConnected = () => {
+      connected = true
+      report(mic ? 'on' : 'listenOnly')
+    }
 
     function closeMic(): void {
       mic?.close()
@@ -65,6 +105,8 @@ export const agoraVoice: LiveVoice = {
     function hangUp(): void {
       const old = client
       client = null
+      connected = false
+      agent = null
       closeMic()
       remote.clear()
       old?.removeAllListeners()
@@ -140,6 +182,12 @@ export const agoraVoice: LiveVoice = {
           if (mediaType !== 'audio') return
           joined.subscribe(user, 'audio').then((track) => {
             if (client !== joined) return
+            if (user.uid === AGENT_UID) {
+              agent = track
+              letAgentSpeak(agentAudible)
+              track.play()
+              return
+            }
             remote.add(track)
             track.setVolume(ducked ? DUCKED_VOLUME : FULL_VOLUME)
             track.play()
@@ -149,7 +197,8 @@ export const agoraVoice: LiveVoice = {
           })
         })
         joined.on('user-unpublished', (user) => {
-          if (user.audioTrack) remote.delete(user.audioTrack)
+          if (user.uid === AGENT_UID) agent = null
+          else if (user.audioTrack) remote.delete(user.audioTrack)
         })
         joined.on('token-privilege-will-expire', () => {
           getGrant(uid)
@@ -197,8 +246,51 @@ export const agoraVoice: LiveVoice = {
         reportConnected()
         return true
       },
+      hearTourist({ text, isExpected, delayMs, onStart }) {
+        stopHearing?.(true)
+        if (!connected) return Promise.resolve(false)
+        letAgentSpeak(true)
+        return new Promise((resolve) => {
+          const askedAt = Date.now() + delayMs
+          let startedAt = 0
+          let loudAt = 0
+          let quietSince = 0
+          let fresh = false
+          const minLineMs = text.split(/\s+/).length * MIN_WORD_MS
+          const finish = (heard: boolean) => {
+            clearInterval(check)
+            stopHearing = null
+            letAgentSpeak(false)
+            resolve(heard)
+          }
+          const check = setInterval(() => {
+            const now = Date.now()
+            const loud = (agent?.getVolumeLevel() ?? 0) > SPEAKING_LEVEL
+            if (loud) quietSince = 0
+            else quietSince ||= now
+            if (quietSince && now - quietSince >= FRESH_MS) fresh = true
+            if (loud && fresh) {
+              loudAt = now
+              if (!startedAt) {
+                startedAt = now
+                onStart()
+              }
+            }
+            if (startedAt) {
+              const overMs = loudAt - startedAt < minLineMs ? STALL_MS : LINE_OVER_MS
+              if (now - loudAt > overMs || now - startedAt > MAX_LINE_MS) finish(true)
+            } else if (!isExpected() || now - askedAt > MAX_START_MS) finish(false)
+          }, 50)
+          stopHearing = finish
+        })
+      },
+      hushTourist() {
+        stopHearing?.(true)
+        letAgentSpeak(false)
+      },
       leave() {
         left = true
+        stopHearing?.(true)
         clearTimeout(retry)
         hangUp()
       },
