@@ -1,6 +1,6 @@
 # Devpost text
 
-Copy each section into the matching box. Anything in [FILL IN] is for you.
+Copy each section into the matching box. Only the video link is left to fill in.
 
 ## Name
 
@@ -12,7 +12,7 @@ Two market stalls. One impossible tourist. The best English closes the deal.
 
 ## Links
 
-- Live game: [FILL IN: Railway URL]
+- Live game: https://chot-production.up.railway.app
 - Video: [FILL IN: video URL]
 - Code: https://github.com/im-Amrith/chot
 - Pitch deck: `submission/Chot-pitch-deck.pdf`
@@ -25,7 +25,9 @@ A market is the opposite. At Bến Thành Market in Ho Chi Minh City, a sentence
 
 "Chốt!" is what you shout in Vietnamese when a deal is closed.
 
-[FILL IN: one or two sentences on why you personally wanted to build this]
+A language is hardest at the exact moment it matters. Somebody is standing in front of you, waiting, and the sentence you practised a hundred times goes quiet in your throat. I wanted to build a place where that moment is safe: where you can get it wrong out loud, laugh with the person next to you, and still find the words before the tourist walks away.
+
+That's why Walter is in the game. He says he is shopping for a box, but really he wants somebody to listen to him talk about Kevin. You don't win him over with perfect English. You win him over by being patient and kind in it.
 
 ## What it does
 
@@ -78,7 +80,7 @@ We also built an experiment on a separate branch, `agora-agent-voice`, where an 
 - **An AI that made up prices.** The tourist would quote offers nobody had made. Now the server checks every dollar amount in a reply against the real offers, and asks again if one is invented.
 - **Demos that go wrong.** We spent a whole stage trying to break the game: mashed keys, silence, blocked microphones, a refresh mid-round, a dead AI. If the AI fails or takes longer than 8 seconds, a scripted in-character reply takes over and the round goes on.
 
-[FILL IN: anything that was hard for you]
+- **The stall that couldn't speak.** The first time I played a full round, Stall A made its pitch and then Stall B held the key and nothing happened. The microphone never came back, so B never got a turn. It was only a bug, but it stung: a game about giving people a voice had left one player standing there in silence. Fixing that mattered more to me than any feature.
 
 ## Accomplishments that we're proud of
 
@@ -93,7 +95,7 @@ We also built an experiment on a separate branch, `agora-agent-voice`, where an 
 - For comedy, a quick reply beats a fancier voice.
 - A rule written down is not a rule tested. Trying to break our own game found more than reading the code did.
 
-[FILL IN: anything you learned]
+- Kindness is a language skill. We score politeness next to clarity and persuasion, and building Walter made it obvious why. People may forget your grammar, but they remember whether you listened.
 
 ## What's next
 
@@ -108,6 +110,4 @@ Free for learners. Hotels, tour companies and English centres pay per seat to tr
 
 ## Built with
 
-agora, agora-rtc, react, typescript, vite, node.js, express, websocket, zod, groq, gpt-oss-120b, web-speech-api, svg, claude-code
-
-Add `railway` once the live game is up.
+agora, agora-rtc, react, typescript, vite, node.js, express, websocket, zod, groq, gpt-oss-120b, web-speech-api, svg, railway, claude-code

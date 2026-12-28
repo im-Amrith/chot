@@ -4,6 +4,8 @@
 
 Chốt! ("deal closed!" in Vietnamese slang) is a two-player voice party game for practising spoken English. Two players run rival stalls at Bến Thành Market and compete, out loud, to sell to the same AI tourist.
 
+**Play it now: https://chot-production.up.railway.app** (desktop Chrome or Edge, with a microphone)
+
 Built for the Agora Edtech Sprint (HCM).
 
 ![A duel in progress: both stalls sell a hat to Max the backpacker, who uses one price against the other](submission/images/reply2.png)

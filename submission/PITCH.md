@@ -28,7 +28,7 @@ The deck is `Chot-pitch-deck.pdf`, made from `deck/deck.html`. Each slide below 
 
 Three real screens from one game against the live AI: B undercuts A, B cuts in on A's turn, B closes at $6.
 
-**Say:** Play the video here, or the live game. [FILL IN: video link]
+**Say:** Play the video here, or open the live game at https://chot-production.up.railway.app. Open it a minute early, because it sleeps when nobody plays.
 
 ## 4. How it teaches
 
@@ -89,7 +89,9 @@ Assumptions, not results:
 
 **Ask:** We're looking for one hotel or English centre in Ho Chi Minh City to try it.
 
-[FILL IN: your name and contact]
+**Contact:** https://github.com/im-Amrith
+
+**Say, to finish:** Somewhere in that market is a person who knows exactly what they want to say, and says it too quietly. We built this so they can practise being loud.
 
 ## Sources
 
