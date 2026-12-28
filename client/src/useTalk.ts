@@ -127,14 +127,16 @@ export function useTalk(
   )
 
   // The game has moved on without us, for example after a lost connection.
+  // Or the rival cut in at the very moment this player pressed their key.
   const phase = view?.phase
+  const turn = view?.currentPlayer
   useEffect(() => {
-    if (active.current?.kind === 'sayBetter' ? phase === 'roundEnd' : phase === 'waiting' || phase === 'recording') {
-      return
-    }
+    const mine = active.current
+    const isTurn = (phase === 'waiting' || phase === 'recording') && mine?.player === turn
+    if (mine?.kind === 'sayBetter' ? phase === 'roundEnd' : isTurn) return
     active.current?.session?.abort()
     clear()
-  }, [phase, clear])
+  }, [phase, turn, clear])
 
   // A key released in another window is never reported, so treat leaving as letting go.
   useEffect(() => {

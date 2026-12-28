@@ -7,13 +7,17 @@ const tenWords = TENS.join('|')
 const unit = (word: string) => UNITS.indexOf(word)
 const ten = (word: string) => (TENS.indexOf(word) + 2) * 10
 
-/** "twenty five" -> 25, "six fifty" -> 6.50, "seven dollars and fifty cents" -> 7.50 dollars */
+const BIG: Record<string, number> = { hundred: 100, thousand: 1000, million: 1e6, billion: 1e9 }
+
+/** "twenty five" -> 25, "six fifty" -> 6.50, "seven dollars and fifty cents" -> 7.50 dollars, "$1 million" -> $1000000 */
 export function wordsToDigits(text: string): string {
   return text
+    .replace(/(\d),(?=\d{3}\b)/g, '$1')
     .replace(new RegExp(`\\b(${tenWords})[\\s-](${unitWords})\\b`, 'g'), (_, t, u) => `${ten(t) + unit(u)}`)
     .replace(new RegExp(`\\b(${unitWords})\\s(${tenWords})\\b`, 'g'), (_, u, t) => `${unit(u)}.${ten(t)}`)
     .replace(new RegExp(`\\b(${tenWords})\\b`, 'g'), (_, t) => `${ten(t)}`)
     .replace(new RegExp(`\\b(${UNITS.join('|')})\\b`, 'g'), (_, u) => `${unit(u)}`)
+    .replace(/\b(\d+(?:\.\d+)?|a) (hundred|thousand|million|billion)\b/g, (_, n, big) => `${(n === 'a' ? 1 : Number(n)) * BIG[big]!}`)
     .replace(/\b(\d+) dollars?(?: and)? (\d{1,2}) cents?\b/g, (_, d, c) => `${d}.${c.padStart(2, '0')} dollars`)
 }
 

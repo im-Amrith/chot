@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { MAX_PITCHES, formatMoney, vi } from '@chot/shared'
 import type { ClientMessage, GameView, PlayerId } from '@chot/shared'
 import { KEYS } from './keys'
@@ -117,7 +117,12 @@ export function Stall({ player, view, talking, send, begin, end }: StallProps) {
           )}
         </div>
         <div className="offer">
-          <div className="price" key={price ?? 'none'}>
+          <div
+            className="price"
+            key={price ?? 'none'}
+            // Long prices shrink to fit the sign.
+            style={{ '--fit': price === null ? 1 : Math.min(1, 3.8 / formatMoney(price).length) } as CSSProperties}
+          >
             {price === null ? <span className="no-price">No price yet</span> : formatMoney(price)}
           </div>
           <p>It cost you {formatMoney(view.tourist.itemCost)}</p>
