@@ -170,9 +170,11 @@ export function OnlineLobby(props: {
       {!rivalHere && <Headphones />}
       <p role="status">{asking ? 'Choose "Allow" when your browser asks for the microphone.' : VOICE[voice]}</p>
       {you === 'A' ? (
-        <button className="big" disabled={!rivalHere || asking} onClick={start}>
-          Open the stalls
-        </button>
+        rivalHere && (
+          <button className="big" disabled={asking} onClick={start}>
+            Open the stalls
+          </button>
+        )
       ) : (
         <p>Stall A opens the market. You will both sell to {goods}.</p>
       )}

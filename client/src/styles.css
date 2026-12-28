@@ -349,7 +349,8 @@ input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: #ff
 .doors { display: flex; justify-content: center; gap: 5rem; width: 100%; }
 .doors > * { display: grid; align-content: start; gap: 1.1rem; width: 36rem; }
 .code-box { font: 400 5rem/1.1 var(--sign); text-align: center; letter-spacing: 0.15em; }
-.lobby .code { font: 400 9rem/1 var(--sign); letter-spacing: 0.12em; margin-right: -0.12em; }
+.lobby { gap: 1.3rem; }
+.lobby .code { font: 400 8rem/1 var(--sign); letter-spacing: 0.12em; margin-right: -0.12em; }
 .link { display: flex; align-items: center; gap: 1.4rem; }
 .link code { font: inherit; user-select: all; }
 .small-print { font-size: 1.6rem; font-weight: 500; }
