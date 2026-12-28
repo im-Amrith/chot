@@ -6,7 +6,7 @@ Every third-party library, API, asset and AI tool used in Chốt!
 
 | Tool | Used for |
 |---|---|
-| Claude Code (Anthropic) | Writing code, tests and documentation |
+| Claude Code (Anthropic) | Writing code, tests and documentation, drawing the art in code, and making the pitch deck and submission texts |
 | gpt-oss-120b (OpenAI, Apache-2.0), served by Groq | Playing the tourists: replies, scores and tips during the game |
 
 ## Libraries
@@ -33,7 +33,8 @@ Every third-party library, API, asset and AI tool used in Chốt!
 | Service | Used for |
 |---|---|
 | Agora RTC | Carries the players' live voices in two-device games. The SDK also sends connection statistics to Agora |
-| Railway | Hosting the public version |
+| Railway | Host chosen for the public version |
+| GitHub | Code hosting |
 | Groq API | Running the AI model. Receives the text of each pitch, not the audio |
 | Web Audio and Media Capture APIs | Sound effects and the microphone level bars, both on the player's own device |
 | Web Speech API, speech recognition | Player speech to text. The browser may send audio to its maker (Google for Chrome, Microsoft for Edge) |
@@ -47,3 +48,14 @@ Every third-party library, API, asset and AI tool used in Chốt!
 | Be Vietnam Pro | OFL-1.1 | Subtitles and all other text |
 | Tourists, stalls, items, scale and market scene | Original | SVG drawn in code with Claude Code |
 | All sound effects | Original | Generated in code with Web Audio, no sound files |
+| Screenshots and pitch deck | Original | Taken from the game, laid out in HTML with the two fonts above |
+
+## Tools used outside the app
+
+| Tool | Licence | Used for |
+|---|---|---|
+| Playwright | Apache-2.0 | Testing in a real browser, taking screenshots and printing the deck to PDF |
+| Google Chrome | Proprietary, free | Running those tests |
+| Docker | Apache-2.0 (Docker Engine) | Building and testing the container |
+
+The figures in the pitch deck are from EF, Vietnam's Government News, Nhan Dan, Agora and Groq. Links are in [submission/PITCH.md](submission/PITCH.md).
