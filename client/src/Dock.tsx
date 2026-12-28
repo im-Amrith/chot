@@ -8,6 +8,8 @@ import type { Talk } from './useTalk'
 interface DockProps {
   view: GameView
   talk: Talk | null
+  /** The rival's words so far, in a two-device game. */
+  live: { player: PlayerId; text: string } | null
   /** Holding their talk key before their turn has opened. */
   early: PlayerId | null
   send: (message: ClientMessage) => void
@@ -19,7 +21,7 @@ interface DockProps {
 
 /** The big subtitles, and under them what to do next. */
 export function Dock(props: DockProps) {
-  const { view, talk } = props
+  const { view, talk, live } = props
   const { phase, line, lastPitch, tourist } = view
 
   let speaker: PlayerId | 'tourist' = 'tourist'
@@ -27,6 +29,9 @@ export function Dock(props: DockProps) {
   if (talk) {
     speaker = talk.player
     text = talk.text
+  } else if (rivalTalking(view)) {
+    speaker = rivalTalking(view)!
+    text = live?.player === speaker ? live.text : ''
   } else if (phase === 'judging' && lastPitch) {
     speaker = lastPitch.player
     text = lastPitch.transcript
@@ -37,13 +42,29 @@ export function Dock(props: DockProps) {
       <div className={`subtitle by-${speaker}`}>
         <b className="speaker">{speaker === 'tourist' ? tourist.name : `Stall ${speaker}`}</b>
         <p className={text.length > 150 ? 'longest' : text.length > 105 ? 'long' : ''} aria-live="polite">
-          {text || (talk ? <span className="hint">Speak now, in English</span> : '')}
+          {text || (talk ? <span className="hint">Speak now, in English</span> : speaker !== 'tourist' && <span className="hint">...</span>)}
         </p>
       </div>
       <div className="action">
         <Action {...props} />
       </div>
     </footer>
+  )
+}
+
+/** The rival, while they pitch on their own device. */
+function rivalTalking({ online, phase, currentPlayer }: GameView): PlayerId | null {
+  return online && phase === 'recording' && currentPlayer !== online.you ? currentPlayer : null
+}
+
+/** Their clock runs on their device, so this one is a close copy. */
+function RivalTalking({ player, seconds }: { player: PlayerId; seconds: number }) {
+  const [endsAt] = useState(() => Date.now() + seconds * 1000)
+  return (
+    <>
+      <p>Stall {player} is talking. Listen for a weak spot</p>
+      <Countdown endsAt={endsAt} seconds={seconds} stopped={false} />
+    </>
   )
 }
 
@@ -59,6 +80,9 @@ function Action({ view, talk, early, send, showText, onTextSent, openReview }: D
       </>
     )
   }
+
+  const rival = rivalTalking(view)
+  if (rival) return <RivalTalking player={rival} seconds={view.pitchSeconds} />
 
   if (phase === 'roundEnd' && result) {
     return (
@@ -79,6 +103,26 @@ function Action({ view, talk, early, send, showText, onTextSent, openReview }: D
           Hear the gossip
         </button>
       </>
+    )
+  }
+
+  if (phase === 'waiting' && currentPlayer && view.online && currentPlayer !== view.online.you) {
+    const { you } = view.online
+    const mine = view.players[you]
+    return (
+      <p className={`prompt for-${currentPlayer}`}>
+        Stall {currentPlayer} goes next.{' '}
+        {mine.cutInBlockedBy === null && (
+          <>
+            <kbd>{KEYS[you].cutIn}</kbd> to cut in{mine.chotBlockedBy === null && ', '}
+          </>
+        )}
+        {mine.chotBlockedBy === null && (
+          <>
+            <kbd>{KEYS[you].chot}</kbd> to close the deal
+          </>
+        )}
+      </p>
     )
   }
 

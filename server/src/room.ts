@@ -40,8 +40,11 @@ import { matchImprovement } from './sayAgain'
 
 type MomentDetails = Moment extends infer M ? (M extends Moment ? Omit<M, 'id'> : never) : never
 
-/** Messages about a game in progress. `create` and `join` are handled before a room exists. */
-export type RoomMessage = Exclude<ClientMessage, { type: 'create' | 'join' }>
+/** Messages about the game itself. The rest are about connections, and never reach a room. */
+export type RoomMessage = Exclude<
+  ClientMessage,
+  { type: 'create' | 'join' | 'createOnline' | 'joinOnline' | 'leave' | 'voiceToken' | 'live' }
+>
 
 const noTries = (): PerPlayer<BetterTry> => ({
   A: { won: null, heard: null, tries: 0 },
@@ -198,6 +201,7 @@ export class Room {
       bonuses: match.bonuses,
       winner: match.winner,
       ai: this.brain.isMock ? 'mock' : this.aiFailed ? 'failing' : 'live',
+      online: null,
     }
   }
 

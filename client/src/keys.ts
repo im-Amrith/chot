@@ -50,8 +50,10 @@ export function useKeys(actions: KeyActions): PlayerId | null {
         return
       }
       const isOpen = view.phase === 'waiting' && talkingPlayer === null
-      for (const player of PLAYERS) {
-        const keys = KEYS[player]
+      for (const side of PLAYERS) {
+        const keys = KEYS[side]
+        // On their own device, a player may use either set of keys.
+        const player = view.online?.you ?? side
         if (event.code === `Key${keys.talk}`) {
           if (talkingPlayer === null && talkKind(view, reviewing, player)) begin(player)
           else if (talkingPlayer !== player) setEarly(player)
@@ -61,8 +63,9 @@ export function useKeys(actions: KeyActions): PlayerId | null {
       }
     }
     const up = (event: KeyboardEvent) => {
-      for (const player of PLAYERS) {
-        if (event.code !== `Key${KEYS[player].talk}`) continue
+      for (const side of PLAYERS) {
+        if (event.code !== `Key${KEYS[side].talk}`) continue
+        const player = latest.current.view?.online?.you ?? side
         setEarly((waiting) => (waiting === player ? null : waiting))
         latest.current.end(player)
       }

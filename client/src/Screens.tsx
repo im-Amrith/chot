@@ -8,7 +8,7 @@ import { browserSpeech } from './speech'
 import { Awning } from './Stall'
 import { Tourist } from './Tourist'
 
-const CAST: { id: TouristId; name: string; is: string }[] = [
+export const CAST: { id: TouristId; name: string; is: string }[] = [
   { id: 'grandpa', name: 'Walter', is: 'misses his cat' },
   { id: 'backpacker', name: 'Max', is: 'hates spending' },
   { id: 'influencer', name: 'Bella', is: 'wants it free' },
@@ -27,6 +27,8 @@ export function Title(props: {
   ready: boolean
   typing: boolean
   setTyping: (typing: boolean) => void
+  /** Goes to the two-device screen. */
+  online: () => void
 }) {
   const { play: start, ready, typing, setTyping } = props
   return (
@@ -49,6 +51,9 @@ export function Title(props: {
       <div className="title-bar">
         <button className="big" disabled={!ready} onClick={() => start('full')}>
           Play all three
+        </button>
+        <button className="plain" onClick={props.online}>
+          Play on two laptops
         </button>
         {browserSpeech ? (
           <button className="plain" aria-pressed={typing} onClick={() => setTyping(!typing)}>

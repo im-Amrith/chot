@@ -7,6 +7,8 @@ export default defineConfig(({ mode }) => {
   const target = `http://localhost:${port}`
   return {
     plugins: [react()],
+    // Loaded only in two-device games. Prepared early, or the first use would reload the page.
+    optimizeDeps: { include: ['agora-rtc-sdk-ng'] },
     server: {
       port: 5173,
       strictPort: true,

@@ -11,6 +11,7 @@ import type { Talk } from './useTalk'
 interface MarketProps {
   view: GameView
   talk: Talk | null
+  live: { player: PlayerId; text: string } | null
   early: PlayerId | null
   /** The tourist's voice can be heard. */
   speaking: boolean
@@ -36,7 +37,7 @@ function usePhaseSounds(view: GameView, talking: boolean): void {
 }
 
 export function Market(props: MarketProps) {
-  const { view, talk, early, speaking, send, begin, end, showText, onTextSent, openReview } = props
+  const { view, talk, live, early, speaking, send, begin, end, showText, onTextSent, openReview } = props
   const { tourist, phase } = view
   const moment = useMoment(view)
   usePhaseSounds(view, talk !== null)
@@ -91,6 +92,7 @@ export function Market(props: MarketProps) {
       <Dock
         view={view}
         talk={talk}
+        live={live}
         early={early}
         send={send}
         showText={showText}

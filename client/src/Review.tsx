@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { PITCH_SECONDS, SAY_IT_BETTER_BONUS, formatMoney, vi } from '@chot/shared'
+import { PITCH_SECONDS, SAY_IT_BETTER_BONUS, formatMoney, otherPlayer, vi } from '@chot/shared'
 import type { ClientMessage, Feedback, GameView, PlayerId } from '@chot/shared'
 import { Countdown, MicLevel } from './Dock'
 import { KEYS, PLAYERS } from './keys'
@@ -73,6 +73,7 @@ interface ReviewProps {
 /** After each round: best lines, better lines, and a dollar for saying one of them. */
 export function Review(props: ReviewProps) {
   const { view, feedback, talk, send } = props
+  const { online } = view
   /** The better sentence being read out. */
   const [hearing, setHearing] = useState<string | null>(null)
   useEffect(() => () => browserVoice.cancel(), [])
@@ -96,9 +97,20 @@ export function Review(props: ReviewProps) {
           />
         ))}
       </div>
-      <button className="big" disabled={talk !== null} onClick={() => send({ type: 'next' })}>
-        {view.roundNumber < view.roundCount ? 'Next tourist' : 'Who won?'}
+      <button
+        className="big"
+        disabled={talk !== null || (online?.ready[online.you] ?? false)}
+        onClick={() => send({ type: 'next' })}
+      >
+        {online?.ready[online.you]
+          ? `Waiting for stall ${otherPlayer(online.you)}...`
+          : view.roundNumber < view.roundCount
+            ? 'Next tourist'
+            : 'Who won?'}
       </button>
+      {online?.ready[otherPlayer(online.you)] && (
+        <p className="rival-ready">Stall {otherPlayer(online.you)} is ready</p>
+      )}
     </main>
   )
 }
@@ -206,6 +218,13 @@ function SayBetter({ player, view, talk, send, begin, end, showText, either }: S
   const bonus = formatMoney(SAY_IT_BETTER_BONUS)
 
   if (won !== null) return <div className="say-better done">{bonus} earned. Beautifully said!</div>
+  if (view.online && view.online.you !== player) {
+    return (
+      <div className="say-better rival">
+        <p>Your rival can earn {bonus} by saying {either ? 'either' : 'the'} better line.</p>
+      </div>
+    )
+  }
 
   if (talk?.player === player) {
     return (

@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
-import { vi } from '@chot/shared'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { otherPlayer, vi } from '@chot/shared'
 import type { ServerError } from '@chot/shared'
 import { Backdrop } from './Backdrop'
 import { useKeys } from './keys'
 import { Market } from './Market'
 import { closeMicrophone } from './micLevel'
+import { Door, OnlineLobby, RivalMissing, VOICE_BADGE, invitedTo } from './Online'
 import { Lobby, MatchEnd, Title, type Play } from './Screens'
 import { isMuted, setMuted } from './sfx'
 import { Review } from './Review'
 import { browserSpeech, requestMicrophone, type SpeechProblem } from './speech'
 import { useGame } from './useGame'
+import { useLiveVoice } from './useLiveVoice'
 import { useTalk } from './useTalk'
 import { useTouristVoice } from './useTouristVoice'
 
@@ -20,12 +22,16 @@ const ERRORS: Partial<Record<ServerError, string>> = {
   cutInPending: 'Wait for the other cut-in to finish.',
   notYourTurn: "It's not your turn.",
   roomNotFound: 'That game has ended. Start a new one.',
+  wrongCode: 'No game has that code. Check the four letters with your rival.',
+  roomFull: 'That game already has two players. Ask for a new code, or invite someone yourself.',
+  replaced: 'Your stall is now open in another tab.',
 }
 
 const PROBLEMS: Record<SpeechProblem, string> = {
   denied:
     'The microphone is blocked. Allow it from the icon in the address bar, or type your pitch below.',
   noMicrophone: 'No microphone was found. Plug one in, or type your pitch below.',
+  busy: 'Another program is using the microphone. Close it and try again, or type your pitch below.',
   network: 'Speech recognition could not reach the internet. Type your pitch below, or try again.',
   other: 'Speech recognition stopped working. Type your pitch below, or try again.',
 }
@@ -41,7 +47,7 @@ export function App() {
   }, [toast])
 
   // Timing races such as a key pressed twice need no message.
-  const { view, connected, rejoining, send, leave } = useGame((error) => {
+  const { view, connected, rejoining, live, send, leave, getGrant } = useGame((error) => {
     const text = ERRORS[error]
     if (text) setToast(text)
   })
@@ -52,7 +58,13 @@ export function App() {
   const [textOnly, setTextOnly] = useState(browserSpeech === null)
   const [textOpen, setTextOpen] = useState(false)
   const [asking, setAsking] = useState(false)
+  const releaseMic = useRef<() => boolean>(() => false)
   const onProblem = useCallback((problem: SpeechProblem) => {
+    // The game needs the player's words more than the rival needs to hear them.
+    if ((problem === 'noMicrophone' || problem === 'other') && releaseMic.current()) {
+      setToast("Your microphone can't do two jobs, so your rival no longer hears you. Try your pitch again.")
+      return
+    }
     setToast(PROBLEMS[problem])
     setTextOpen(true)
   }, [])
@@ -71,18 +83,50 @@ export function App() {
   const toggleText = useCallback(() => setTextOpen((open) => !open), [])
   const early = useKeys({ view, reviewing, talkingPlayer: talk?.player ?? null, send, begin, end, toggleText })
 
+  /** The two-device screen, with the code from an invitation link. Null when it is closed. */
+  const [door, setDoor] = useState<string | null>(() => invitedTo() || null)
+  const online = view?.online ?? null
+  const onlineCode = online ? view!.code : null
+  /** The two-device room for which the microphone question has been settled. */
+  const [micSettled, setMicSettled] = useState<string | null>(null)
+  const wantsMic = !typing && browserSpeech !== null
+  useEffect(() => {
+    if (!onlineCode) return setMicSettled(null)
+    setDoor(null)
+    if (location.search) history.replaceState(null, '', location.pathname)
+    let left = false
+    void askForMic(wantsMic).then(() => !left && setMicSettled(onlineCode))
+    return () => {
+      left = true
+    }
+    // Asked once for each room.
+  }, [onlineCode])
+
+  const together = online !== null && Object.values(online.seats).every((s) => s === 'here' || s === 'away')
+  const touristHasFloor = view?.phase === 'intro' || view?.phase === 'reply' || speaking
+  const voice = useLiveVoice({
+    room: together && micSettled === onlineCode ? onlineCode : null,
+    withMic: !textOnly,
+    ducked: touristHasFloor || talk !== null,
+    getGrant,
+  })
+  releaseMic.current = voice.releaseMic
+
   const isPlaying = view !== null && view.phase !== 'matchEnd'
   useEffect(() => {
     if (!isPlaying) closeMicrophone()
   }, [isPlaying])
 
-  const start = async (withMic: boolean) => {
+  const askForMic = async (withMic: boolean) => {
     const useMic = withMic && browserSpeech !== null
     setAsking(useMic)
     const problem = useMic ? await requestMicrophone() : null
     setAsking(false)
     if (problem) setToast(PROBLEMS[problem])
     setTextOnly(!useMic || problem !== null)
+  }
+  const start = async (withMic: boolean) => {
+    await askForMic(withMic)
     send({ type: 'start' })
   }
   const playNow: Play = (mode, touristId) => {
@@ -92,8 +136,40 @@ export function App() {
 
   let screen
   if (rejoining) screen = <p className="notice">Returning to your stall...</p>
-  else if (!view) {
-    screen = <Title play={playNow} ready={connected} typing={typing} setTyping={setTyping} />
+  else if (!view && door !== null) {
+    screen = (
+      <Door
+        ready={connected}
+        code={door}
+        open={(mode, touristId) => send({ type: 'createOnline', mode, touristId })}
+        join={(code) => send({ type: 'joinOnline', code })}
+        back={() => {
+          setDoor(null)
+          if (location.search) history.replaceState(null, '', location.pathname)
+        }}
+      />
+    )
+  } else if (!view) {
+    screen = (
+      <Title
+        play={playNow}
+        ready={connected}
+        typing={typing}
+        setTyping={setTyping}
+        online={() => setDoor('')}
+      />
+    )
+  } else if (view.phase === 'lobby' && online) {
+    screen = (
+      <OnlineLobby
+        view={view}
+        online={online}
+        asking={asking}
+        voice={voice.status}
+        start={() => send({ type: 'start' })}
+        leave={leave}
+      />
+    )
   } else if (view.phase === 'lobby') {
     screen = <Lobby asking={asking} start={(withMic) => void start(withMic)} leave={leave} />
   } else if (view.phase === 'matchEnd') screen = <MatchEnd view={view} leave={leave} />
@@ -116,6 +192,7 @@ export function App() {
       <Market
         view={view}
         talk={talk}
+        live={live}
         early={early}
         speaking={speaking}
         send={send}
@@ -128,14 +205,21 @@ export function App() {
     )
   }
 
+  const rivalSeat = online?.seats[otherPlayer(online.you)]
+  const rivalMissing =
+    rivalSeat === 'gone' ? view?.phase !== 'matchEnd' : rivalSeat === 'away' && isPlaying && view.phase !== 'lobby'
+  const voiceBadge = online && view?.phase !== 'lobby' ? VOICE_BADGE[voice.status] : undefined
+
   return (
     <>
       <Backdrop />
       {screen}
+      {online && rivalMissing && <RivalMissing online={online} leave={leave} />}
       <div className="badges">
         {view && view.ai !== 'live' && (
           <span className="badge">{view.ai === 'mock' ? 'Mock AI' : 'AI offline: scripted reply'}</span>
         )}
+        {voiceBadge && <span className="badge">{voiceBadge}</span>}
         {!connected && (
           <span className="badge" role="status">
             Connecting to the server...

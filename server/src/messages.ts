@@ -3,12 +3,23 @@ import { z } from 'zod'
 
 const player = z.enum(['A', 'B'])
 
+const tourist = z.enum(['backpacker', 'grandpa', 'influencer']).optional()
+
 const clientMessage: z.ZodType<ClientMessage> = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('create'),
     mode: z.enum(['quick', 'full']),
-    touristId: z.enum(['backpacker', 'grandpa', 'influencer']).optional(),
+    touristId: tourist,
   }),
+  z.object({ type: z.literal('createOnline'), mode: z.enum(['quick', 'full']), touristId: tourist }),
+  z.object({
+    type: z.literal('joinOnline'),
+    code: z.string().max(8),
+    key: z.string().max(64).optional(),
+  }),
+  z.object({ type: z.literal('leave') }),
+  z.object({ type: z.literal('voiceToken'), uid: z.int().min(1).max(2 ** 31 - 1) }),
+  z.object({ type: z.literal('live'), text: z.string().transform((text) => text.slice(0, 500)) }),
   z.object({ type: z.literal('join'), code: z.string().max(8) }),
   z.object({ type: z.literal('start') }),
   z.object({ type: z.literal('recordStart'), player }),

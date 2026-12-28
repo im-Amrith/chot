@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ClientMessage, GameView, PlayerId } from '@chot/shared'
-import { PITCH_SECONDS } from '@chot/shared'
+import { PITCH_SECONDS, otherPlayer } from '@chot/shared'
 import { browserSpeech, type SpeechProblem, type SpeechSession } from './speech'
 import { browserVoice } from './voice'
 
@@ -13,6 +13,11 @@ export function talkKind(
   reviewing: boolean,
   player: PlayerId,
 ): 'pitch' | 'sayBetter' | null {
+  if (view?.online) {
+    const { you, seats } = view.online
+    // Each device listens only to its own player, and the game is on hold while someone is away.
+    if (you !== player || seats[otherPlayer(you)] !== 'here') return null
+  }
   if (view?.phase === 'waiting' && view.currentPlayer === player) return 'pitch'
   if (!reviewing || view?.phase !== 'roundEnd') return null
   const canImprove = (view.feedback?.[player].improvements.length ?? 0) > 0
@@ -106,7 +111,9 @@ export function useTalk(
       mine.limit = setTimeout(() => void end(player), ms)
       mine.session = browserSpeech.start({
         onTranscript: (text) => {
-          if (active.current === mine) setTalk((now) => now && { ...now, text })
+          if (active.current !== mine) return
+          setTalk((now) => now && { ...now, text })
+          if (kind === 'pitch' && latest.current.view?.online) send({ type: 'live', text })
         },
         onProblem: (problem) => {
           if (active.current !== mine) return

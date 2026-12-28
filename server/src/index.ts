@@ -4,6 +4,7 @@ import express from 'express'
 import { createAiBrain, readAiConfig } from './aiBrain'
 import { mockBrain } from './mockBrain'
 import { attachSockets } from './sockets'
+import { readVoiceConfig } from './voiceToken'
 
 // src/ and dist/ are both two levels below the repo root.
 const root = join(import.meta.dirname, '..', '..')
@@ -31,4 +32,8 @@ const server = app.listen(port, (error) => {
 
 const ai = readAiConfig(process.env)
 console.log(ai ? `Tourists: ${ai.model}` : 'Tourists: mock (no AI key)')
-attachSockets(server, ai ? createAiBrain(ai) : mockBrain)
+
+const voice = readVoiceConfig(process.env)
+console.log(voice ? 'Live voice: Agora' : 'Live voice: off (no Agora keys)')
+
+attachSockets(server, ai ? createAiBrain(ai) : mockBrain, voice)

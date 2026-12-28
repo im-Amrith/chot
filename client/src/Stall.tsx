@@ -72,6 +72,8 @@ export function Stall({ player, view, talking, send, begin, end }: StallProps) {
   const { interest, price, pitchesUsed, chotBlockedBy, cutInBlockedBy } = view.players[player]
   const keys = KEYS[player]
   const waiting = view.phase === 'waiting' && !talking
+  /** On this device, somebody else runs this stall. */
+  const isRival = view.online !== null && view.online.you !== player
   const isTalkTime = view.phase === 'waiting' || view.phase === 'recording'
   const isTurn = view.currentPlayer === player && isTalkTime
   const change = useChange(view, player)
@@ -96,7 +98,7 @@ export function Stall({ player, view, talking, send, begin, end }: StallProps) {
 
   return (
     <section className={classes.join(' ')} aria-label={`Stall ${player}`}>
-      {isTurn && <div className="turn-sign">{view.isCutIn ? 'Cutting in!' : 'Your turn!'}</div>}
+      {isTurn && <div className="turn-sign">{view.isCutIn ? 'Cutting in!' : isRival ? 'Their turn!' : 'Your turn!'}</div>}
       <Awning player={player} />
       <div className="letter">{player}</div>
       <div className="wall">
@@ -130,7 +132,7 @@ export function Stall({ player, view, talking, send, begin, end }: StallProps) {
         </div>
         {won && <div className="sold-mark">Sold!</div>}
       </div>
-      <div className="counter">
+      {isRival ? <div className="counter rival">Your rival</div> : <div className="counter">
         <button
           className="talk"
           disabled={!browserSpeech || !isTurn}
@@ -146,7 +148,7 @@ export function Stall({ player, view, talking, send, begin, end }: StallProps) {
         <button disabled={!waiting || cutInBlockedBy !== null} onClick={click('cutIn')}>
           <kbd>{keys.cutIn}</kbd> {vi.cutIn}
         </button>
-      </div>
+      </div>}
     </section>
   )
 }

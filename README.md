@@ -6,7 +6,7 @@ Chốt! ("deal closed!" in Vietnamese slang) is a two-player voice party game fo
 
 Built for the Agora Edtech Sprint (HCM).
 
-**Status:** early development. Playable on one laptop with AI tourists, original art and sound. After each round, players see their best line, better versions with a reason in Vietnamese, and can say one aloud for a $1 bonus. Play between two devices comes next.
+**Status:** early development. Playable on one laptop, or on two with live voice through Agora, with AI tourists, original art and sound. After each round, players see their best line, better versions with a reason in Vietnamese, and can say one aloud for a $1 bonus.
 
 ## Run it
 
@@ -20,6 +20,14 @@ npm run dev
 The game opens at http://localhost:5173. The server runs on port 3001. Use desktop Chrome or Edge and allow the microphone. Press T to type instead of talking.
 
 For AI tourists, copy `.env.example` to `.env` and fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` for any OpenAI-compatible provider. Without them you play against scripted tourists, and the game shows a "Mock AI" badge. If the AI stops answering during a game, scripted replies take over and the badge says so.
+
+### Two laptops
+
+Fill in `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` in `.env` from an Agora project. Choose "Play on two laptops", then send your rival the link or the 4-letter code. Both players should wear headphones. Without the Agora keys the game still works, but the players cannot hear each other through it.
+
+Browsers only allow the microphone on `https://` addresses or `localhost`, so the second laptop needs an HTTPS address. `npm run build` and `npm start` serve the whole game from port 3001, ready to put behind one.
+
+If a player loses the connection, their stall is held for 30 seconds.
 
 | Command | What it does |
 |---|---|

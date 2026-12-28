@@ -17,6 +17,8 @@ Every third-party library, API, asset and AI tool used in Chốt!
 | Fontsource packages for the two fonts below | OFL-1.1 | Serving the fonts from our own site |
 | Express | MIT | Web server |
 | ws | MIT | WebSocket server |
+| agora-rtc-sdk-ng (Agora RTC Web SDK) | MIT | Live voice between two laptops |
+| agora-token | ISC | Signing short-lived voice tokens on the server |
 | zod | MIT | Checking messages from clients and answers from the AI |
 | Vite, @vitejs/plugin-react | MIT | Client dev server, client and server builds |
 | TypeScript | Apache-2.0 | Type checking |
@@ -29,6 +31,7 @@ Every third-party library, API, asset and AI tool used in Chốt!
 
 | Service | Used for |
 |---|---|
+| Agora RTC | Carries the players' live voices in two-device games. The SDK also sends connection statistics to Agora |
 | Groq API | Running the AI model. Receives the text of each pitch, not the audio |
 | Web Audio and Media Capture APIs | Sound effects and the microphone level bars, both on the player's own device |
 | Web Speech API, speech recognition | Player speech to text. The browser may send audio to its maker (Google for Chrome, Microsoft for Edge) |

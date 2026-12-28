@@ -5,7 +5,7 @@ export interface SpeechToText {
   start(handlers: SpeechHandlers): SpeechSession
 }
 
-export type SpeechProblem = 'denied' | 'noMicrophone' | 'network' | 'other'
+export type SpeechProblem = 'denied' | 'noMicrophone' | 'busy' | 'network' | 'other'
 
 export interface SpeechHandlers {
   /** The whole transcript so far, including words that may still change. */
@@ -148,6 +148,7 @@ export async function requestMicrophone(): Promise<SpeechProblem | null> {
   } catch (error) {
     const name = error instanceof DOMException ? error.name : ''
     if (name === 'NotAllowedError') return 'denied'
+    if (name === 'NotReadableError') return 'busy'
     return name === 'NotFoundError' ? 'noMicrophone' : 'other'
   }
 }

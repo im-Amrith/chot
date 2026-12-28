@@ -16,7 +16,17 @@ export type Emotion = 'happy' | 'amused' | 'confused' | 'annoyed' | 'shocked' | 
 export type ClientMessage =
   /** `touristId` picks the Quick round tourist. Ignored for a full match. */
   | { type: 'create'; mode: MatchMode; touristId?: TouristId }
+  /** Returns to a one-laptop game after a refresh. */
   | { type: 'join'; code: string }
+  | { type: 'createOnline'; mode: MatchMode; touristId?: TouristId }
+  /** Takes the free stall in a two-device game, or with `key` returns to the stall you had. */
+  | { type: 'joinOnline'; code: string; key?: string }
+  /** Gives up a stall in a two-device game for good. */
+  | { type: 'leave' }
+  /** Asks for a pass to the live voice channel. The browser picks its own `uid`. */
+  | { type: 'voiceToken'; uid: number }
+  /** The words so far of the pitch being spoken, for the rival's subtitles. */
+  | { type: 'live'; text: string }
   | { type: 'start' }
   | { type: 'recordStart'; player: PlayerId }
   /** The mic failed or the key was only tapped. Costs nothing. */
@@ -31,11 +41,50 @@ export type ClientMessage =
   | { type: 'sayBetter'; player: PlayerId; transcript: string }
   | { type: 'next' }
 
-export type ServerError = RuleError | 'roomNotFound' | 'badMessage' | 'notNow'
+export type ServerError =
+  | RuleError
+  | 'roomNotFound'
+  | 'badMessage'
+  | 'notNow'
+  /** Nobody is waiting under that code. */
+  | 'wrongCode'
+  | 'roomFull'
+  /** The rival is away, so the game is on hold. */
+  | 'paused'
+  /** The same stall was opened in another tab. */
+  | 'replaced'
+
+/** What a browser needs to enter the live voice channel. The token is short-lived. */
+export interface VoiceGrant {
+  appId: string
+  channel: string
+  token: string
+}
+
+/** `away`: lost connection, place held. `gone`: not coming back. */
+export type SeatState = 'empty' | 'here' | 'away' | 'gone'
+
+/** The part of the view that only two-device games have. */
+export interface OnlineView {
+  /** The stall of the browser that receives this. */
+  you: PlayerId
+  seats: PerPlayer<SeatState>
+  /** How much longer an `away` player's place is held, or null. */
+  holdMs: number | null
+  /** Who has finished reading the feedback. */
+  ready: PerPlayer<boolean>
+}
 
 export type ServerMessage =
   | { type: 'state'; view: GameView }
   | { type: 'error'; error: ServerError }
+  /** The secret that lets this browser return to its stall. Never sent to the rival. */
+  | { type: 'seat'; key: string }
+  /** Null when the server has no Agora keys. */
+  | { type: 'voice'; grant: VoiceGrant | null }
+  | { type: 'live'; player: PlayerId; text: string }
+  /** Sent every few seconds, so a browser can tell that its connection has died. */
+  | { type: 'beat' }
 
 export interface TouristLine {
   id: number
@@ -102,4 +151,6 @@ export interface GameView {
   winner: PlayerId | 'draw' | null
   /** `mock`: no API key. `failing`: the last reply was scripted because the AI did not answer. */
   ai: 'live' | 'mock' | 'failing'
+  /** Null in one-laptop mode. */
+  online: OnlineView | null
 }
